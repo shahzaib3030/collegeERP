@@ -1,10 +1,10 @@
 import Layout from "../components/Layout";
+import TodayClasses from "../components/TodayClasses";
 import {
   BookOpen,
   Users,
   ClipboardCheck,
   FileText,
-  Clock,
   Bell
 } from "lucide-react";
 
@@ -104,100 +104,7 @@ function TeacherDashboard() {
 
           {/* Today's Classes */}
 
-          <div
-            style={{
-              background: "white",
-              border: "1px solid #e5e7eb",
-              borderRadius: "14px",
-              padding: "22px",
-              boxShadow: "0 4px 14px rgba(0,0,0,0.05)"
-            }}
-          >
-
-            <h2 style={{ marginTop: 0 }}>
-              Today's Classes
-            </h2>
-
-            <div
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                gap: "15px"
-              }}
-            >
-
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "14px",
-                  padding: "12px",
-                  background: "#f8fafc",
-                  borderRadius: "10px"
-                }}
-              >
-
-                <Clock size={20} />
-
-                <div>
-                  <strong>Database Management System</strong>
-                  <p style={{ margin: "4px 0 0", color: "#666" }}>
-                    09:00 AM - 10:00 AM
-                  </p>
-                </div>
-
-              </div>
-
-
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "14px",
-                  padding: "12px",
-                  background: "#f8fafc",
-                  borderRadius: "10px"
-                }}
-              >
-
-                <Clock size={20} />
-
-                <div>
-                  <strong>Web Technologies</strong>
-                  <p style={{ margin: "4px 0 0", color: "#666" }}>
-                    11:00 AM - 12:00 PM
-                  </p>
-                </div>
-
-              </div>
-
-
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "14px",
-                  padding: "12px",
-                  background: "#f8fafc",
-                  borderRadius: "10px"
-                }}
-              >
-
-                <Clock size={20} />
-
-                <div>
-                  <strong>Data Structures</strong>
-                  <p style={{ margin: "4px 0 0", color: "#666" }}>
-                    02:00 PM - 03:00 PM
-                  </p>
-                </div>
-
-              </div>
-
-            </div>
-
-          </div>
-
+          <TodayClasses />
 
           {/* Notifications */}
 
