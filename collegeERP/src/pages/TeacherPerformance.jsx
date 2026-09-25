@@ -1,5 +1,6 @@
 import { useState } from "react";
 import Layout from "../components/Layout";
+import PerformanceDetails from "../components/PerformanceDetails";
 import {
   Search,
   Plus,
@@ -368,122 +369,13 @@ function TeacherPerformance() {
         {/* VIEW POPUP */}
 
         {viewRecord && (
-
-          <div
-            style={{
-              position: "fixed",
-              inset: 0,
-              background: "rgba(0,0,0,0.55)",
-              display: "flex",
-              justifyContent: "center",
-              alignItems: "center",
-              zIndex: 9999
-            }}
-          >
-
-            <div
-              style={{
-                width: "420px",
-                background: "white",
-                borderRadius: "14px",
-                padding: "25px",
-                boxShadow: "0 10px 30px rgba(0,0,0,0.25)"
-              }}
-            >
-
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between"
-                }}
-              >
-
-                <h2>
-                  Performance Details
-                </h2>
-
-                <button
-                  onClick={() => setViewRecord(null)}
-                  style={{
-                    border: "none",
-                    background: "transparent",
-                    fontSize: "28px",
-                    cursor: "pointer"
-                  }}
-                >
-                  ×
-                </button>
-
-              </div>
-
-              <h3>
-                {viewRecord.studentName}
-              </h3>
-
-              <p style={{ color: "#666" }}>
-                {viewRecord.studentId}
-              </p>
-
-              <div
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "12px",
-                  marginTop: "20px"
-                }}
-              >
-
-                <div>
-                  <strong>Course:</strong>{" "}
-                  {viewRecord.course}
-                </div>
-
-                <div>
-                  <strong>Marks:</strong>{" "}
-                  {viewRecord.marks} / {viewRecord.totalMarks}
-                </div>
-
-                <div>
-                  <strong>Percentage:</strong>{" "}
-                  {getPercentage(
-                    viewRecord.marks,
-                    viewRecord.totalMarks
-                  )}%
-                </div>
-
-                <div>
-                  <strong>Grade:</strong>{" "}
-                  {getGrade(
-                    getPercentage(
-                      viewRecord.marks,
-                      viewRecord.totalMarks
-                    )
-                  )}
-                </div>
-
-              </div>
-
-              <button
-                onClick={() => setViewRecord(null)}
-                style={{
-                  width: "100%",
-                  marginTop: "25px",
-                  padding: "10px",
-                  border: "none",
-                  borderRadius: "7px",
-                  background: "#111827",
-                  color: "white",
-                  cursor: "pointer"
-                }}
-              >
-                Close
-              </button>
-
-            </div>
-
-          </div>
+          <PerformanceDetails
+            record={viewRecord}
+            onClose={() => setViewRecord(null)}
+            getPercentage={getPercentage}
+            getGrade={getGrade}
+          />
         )}
-
 
         {/* FILTERS */}
 

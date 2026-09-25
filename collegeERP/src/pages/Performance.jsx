@@ -1,5 +1,6 @@
 import { useState } from "react";
 import Layout from "../components/Layout";
+import PerformanceDetails from "../components/PerformanceDetails";
 import {
   Search,
   Plus,
@@ -395,136 +396,13 @@ function Performance() {
         {/* VIEW POPUP */}
 
         {viewPerformance && (
-
-          <div
-            style={{
-              position: "fixed",
-              inset: 0,
-              background: "rgba(0,0,0,0.55)",
-              display: "flex",
-              justifyContent: "center",
-              alignItems: "center",
-              zIndex: 9999
-            }}
-          >
-
-            <div
-              style={{
-                width: "440px",
-                background: "white",
-                borderRadius: "14px",
-                padding: "25px",
-                boxShadow: "0 10px 30px rgba(0,0,0,0.25)"
-              }}
-            >
-
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center"
-                }}
-              >
-
-                <h2>
-                  Performance Details
-                </h2>
-
-                <button
-                  onClick={() =>
-                    setViewPerformance(null)
-                  }
-                  style={{
-                    border: "none",
-                    background: "transparent",
-                    fontSize: "28px",
-                    cursor: "pointer"
-                  }}
-                >
-                  ×
-                </button>
-
-              </div>
-
-
-              <h3>
-                {viewPerformance.studentName}
-              </h3>
-
-              <p>
-                {viewPerformance.studentId}
-              </p>
-
-
-              <div
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "12px",
-                  marginTop: "20px"
-                }}
-              >
-
-                <div>
-                  <strong>Course:</strong>{" "}
-                  {viewPerformance.course}
-                </div>
-
-                <div>
-                  <strong>Semester:</strong>{" "}
-                  {viewPerformance.semester}
-                </div>
-
-                <div>
-                  <strong>Marks:</strong>{" "}
-                  {viewPerformance.marks} /{" "}
-                  {viewPerformance.totalMarks}
-                </div>
-
-                <div>
-                  <strong>Percentage:</strong>{" "}
-                  {getPercentage(
-                    viewPerformance.marks,
-                    viewPerformance.totalMarks
-                  )}%
-                </div>
-
-                <div>
-                  <strong>Grade:</strong>{" "}
-                  {getGrade(
-                    getPercentage(
-                      viewPerformance.marks,
-                      viewPerformance.totalMarks
-                    )
-                  )}
-                </div>
-
-              </div>
-
-
-              <button
-                onClick={() =>
-                  setViewPerformance(null)
-                }
-                style={{
-                  width: "100%",
-                  marginTop: "25px",
-                  padding: "10px",
-                  border: "none",
-                  borderRadius: "7px",
-                  background: "#111827",
-                  color: "white",
-                  cursor: "pointer"
-                }}
-              >
-                Close
-              </button>
-
-            </div>
-
-          </div>
+          <PerformanceDetails
+            record={viewPerformance}
+            onClose={() => setViewPerformance(null)}
+            getPercentage={getPercentage}
+            getGrade={getGrade}
+          />
         )}
-
 
         {/* FILTERS */}
 
