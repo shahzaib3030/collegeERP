@@ -827,3 +827,110 @@ td strong {
     grid-template-columns: 1fr;
   }
 }
+/* ============================= */
+/* ATTENDANCE SUMMARY CARDS */
+/* ============================= */
+
+.students-page .dashboard-cards {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 20px;
+  margin: 25px 0;
+}
+
+.students-page .dashboard-cards .card {
+  background: #ffffff;
+  border: 1px solid #e7eaf0;
+  border-radius: 16px;
+  padding: 22px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 120px;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.06);
+  transition: 0.25s ease;
+  position: relative;
+  overflow: hidden;
+}
+
+.students-page .dashboard-cards .card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.10);
+}
+
+/* Icon */
+
+.students-page .dashboard-cards .card > svg {
+  width: 46px;
+  height: 46px;
+  padding: 11px;
+  border-radius: 12px;
+  background: #eef2ff;
+  color: #4f46e5;
+  flex-shrink: 0;
+}
+
+/* Text area */
+
+.students-page .dashboard-cards .card h3 {
+  margin: 0 0 7px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #6b7280;
+}
+
+.students-page .dashboard-cards .card h2 {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 700;
+  color: #111827;
+}
+
+/* Different card icon backgrounds */
+
+.students-page .dashboard-cards .card:nth-child(2) > svg {
+  background: #ecfdf3;
+  color: #16a34a;
+}
+
+.students-page .dashboard-cards .card:nth-child(3) > svg {
+  background: #fef2f2;
+  color: #dc2626;
+}
+
+.students-page .dashboard-cards .card:nth-child(4) > svg {
+  background: #fff7ed;
+  color: #ea580c;
+}
+
+/* Small top border */
+
+.students-page .dashboard-cards .card:nth-child(1) {
+  border-top: 4px solid #4f46e5;
+}
+
+.students-page .dashboard-cards .card:nth-child(2) {
+  border-top: 4px solid #16a34a;
+}
+
+.students-page .dashboard-cards .card:nth-child(3) {
+  border-top: 4px solid #dc2626;
+}
+
+.students-page .dashboard-cards .card:nth-child(4) {
+  border-top: 4px solid #ea580c;
+}
+
+/* Responsive */
+
+@media (max-width: 1000px) {
+  .students-page .dashboard-cards {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .students-page .dashboard-cards {
+    grid-template-columns: 1fr;
+  }
+}

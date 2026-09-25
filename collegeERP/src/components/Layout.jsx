@@ -21,6 +21,7 @@ function Layout({ children, role }) {
       { name: "Students", path: "/admin/students", icon: GraduationCap },
       { name: "Teachers", path: "/admin/teachers", icon: Users },
       { name: "Departments", path: "/admin/departments", icon: BookOpen },
+      { name: "Courses", path: "/admin/courses", icon: BookOpen },
       { name: "Attendance", path: "/admin/attendance", icon: ClipboardCheck },
       { name: "Performance", path: "/admin/performance", icon: BarChart3 },
       { name: "Notifications", path: "/admin/notifications", icon: Bell }

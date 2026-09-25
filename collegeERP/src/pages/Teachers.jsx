@@ -9,10 +9,24 @@ import {
 } from "lucide-react";
 
 function Teachers() {
+
   const [search, setSearch] = useState("");
   const [department, setDepartment] = useState("All");
 
-  const teachers = [
+  const [showForm, setShowForm] = useState(false);
+  const [editingTeacher, setEditingTeacher] = useState(null);
+  const [viewTeacher, setViewTeacher] = useState(null);
+
+  const [newTeacher, setNewTeacher] = useState({
+    id: "",
+    name: "",
+    email: "",
+    department: "Computer Science",
+    designation: "Assistant Professor",
+    status: "Active"
+  });
+
+  const [teachers, setTeachers] = useState([
     {
       id: "TCH001",
       name: "Dr. Rajesh Kumar",
@@ -53,9 +67,13 @@ function Teachers() {
       designation: "Assistant Professor",
       status: "Inactive"
     }
-  ];
+  ]);
+
+
+  // FILTER TEACHERS
 
   const filteredTeachers = teachers.filter((teacher) => {
+
     const matchesSearch =
       teacher.name.toLowerCase().includes(search.toLowerCase()) ||
       teacher.id.toLowerCase().includes(search.toLowerCase());
@@ -67,12 +85,154 @@ function Teachers() {
     return matchesSearch && matchesDepartment;
   });
 
+
+  // ADD TEACHER
+
+  const handleAddTeacher = () => {
+
+    if (
+      !newTeacher.id ||
+      !newTeacher.name ||
+      !newTeacher.email
+    ) {
+      alert("Please fill all required fields");
+      return;
+    }
+
+    setTeachers([
+      ...teachers,
+      newTeacher
+    ]);
+
+    setNewTeacher({
+      id: "",
+      name: "",
+      email: "",
+      department: "Computer Science",
+      designation: "Assistant Professor",
+      status: "Active"
+    });
+
+    setShowForm(false);
+  };
+
+
+  // DELETE TEACHER
+
+  const handleDelete = (id) => {
+
+    setTeachers(
+      teachers.filter((teacher) => teacher.id !== id)
+    );
+  };
+
+
+  // EDIT TEACHER
+
+  const handleEdit = (teacher) => {
+
+    setEditingTeacher(teacher);
+
+    setNewTeacher({
+      id: teacher.id,
+      name: teacher.name,
+      email: teacher.email,
+      department: teacher.department,
+      designation: teacher.designation,
+      status: teacher.status
+    });
+
+    setShowForm(true);
+  };
+
+
+  // UPDATE TEACHER
+
+  const handleUpdateTeacher = () => {
+
+    if (
+      !newTeacher.id ||
+      !newTeacher.name ||
+      !newTeacher.email
+    ) {
+      alert("Please fill all required fields");
+      return;
+    }
+
+    setTeachers(
+      teachers.map((teacher) =>
+        teacher.id === editingTeacher.id
+          ? newTeacher
+          : teacher
+      )
+    );
+
+    setEditingTeacher(null);
+
+    setNewTeacher({
+      id: "",
+      name: "",
+      email: "",
+      department: "Computer Science",
+      designation: "Assistant Professor",
+      status: "Active"
+    });
+
+    setShowForm(false);
+  };
+
+
+  // OPEN ADD FORM
+
+  const openAddForm = () => {
+
+    setEditingTeacher(null);
+
+    setNewTeacher({
+      id: "",
+      name: "",
+      email: "",
+      department: "Computer Science",
+      designation: "Assistant Professor",
+      status: "Active"
+    });
+
+    setShowForm(true);
+  };
+
+
+  // CLOSE FORM
+
+  const closeForm = () => {
+
+    setShowForm(false);
+    setEditingTeacher(null);
+
+    setNewTeacher({
+      id: "",
+      name: "",
+      email: "",
+      department: "Computer Science",
+      designation: "Assistant Professor",
+      status: "Active"
+    });
+  };
+
+
+  // VIEW TEACHER
+
+  const handleView = (teacher) => {
+    setViewTeacher(teacher);
+  };
+
+
   return (
     <Layout role="admin">
 
       <div className="teachers-page">
 
-        {/* Header */}
+
+        {/* HEADER */}
 
         <div className="page-header">
 
@@ -83,7 +243,10 @@ function Teachers() {
             </p>
           </div>
 
-          <button className="add-btn">
+          <button
+            className="add-btn"
+            onClick={openAddForm}
+          >
             <Plus size={18} />
             Add Teacher
           </button>
@@ -91,7 +254,282 @@ function Teachers() {
         </div>
 
 
-        {/* Filters */}
+        {/* ADD / EDIT FORM */}
+
+        {showForm && (
+
+          <div className="add-student-form">
+
+            <h2>
+              {editingTeacher
+                ? "Edit Teacher"
+                : "Add New Teacher"}
+            </h2>
+
+
+            <input
+              type="text"
+              placeholder="Teacher ID"
+              value={newTeacher.id}
+              onChange={(e) =>
+                setNewTeacher({
+                  ...newTeacher,
+                  id: e.target.value
+                })
+              }
+            />
+
+
+            <input
+              type="text"
+              placeholder="Teacher Name"
+              value={newTeacher.name}
+              onChange={(e) =>
+                setNewTeacher({
+                  ...newTeacher,
+                  name: e.target.value
+                })
+              }
+            />
+
+
+            <input
+              type="email"
+              placeholder="Email"
+              value={newTeacher.email}
+              onChange={(e) =>
+                setNewTeacher({
+                  ...newTeacher,
+                  email: e.target.value
+                })
+              }
+            />
+
+
+            <select
+              value={newTeacher.department}
+              onChange={(e) =>
+                setNewTeacher({
+                  ...newTeacher,
+                  department: e.target.value
+                })
+              }
+            >
+              <option>Computer Science</option>
+              <option>Information Technology</option>
+              <option>Mechanical</option>
+              <option>Electronics</option>
+            </select>
+
+
+            <select
+              value={newTeacher.designation}
+              onChange={(e) =>
+                setNewTeacher({
+                  ...newTeacher,
+                  designation: e.target.value
+                })
+              }
+            >
+              <option>Professor</option>
+              <option>Associate Professor</option>
+              <option>Assistant Professor</option>
+              <option>Lecturer</option>
+            </select>
+
+
+            <select
+              value={newTeacher.status}
+              onChange={(e) =>
+                setNewTeacher({
+                  ...newTeacher,
+                  status: e.target.value
+                })
+              }
+            >
+              <option>Active</option>
+              <option>Inactive</option>
+            </select>
+
+
+            <div className="form-buttons">
+
+              <button onClick={closeForm}>
+                Cancel
+              </button>
+
+              <button
+                className="add-btn"
+                onClick={
+                  editingTeacher
+                    ? handleUpdateTeacher
+                    : handleAddTeacher
+                }
+              >
+                {editingTeacher
+                  ? "Save Changes"
+                  : "Add Teacher"}
+              </button>
+
+            </div>
+
+          </div>
+
+        )}
+
+
+        {/* VIEW TEACHER POPUP */}
+
+        {viewTeacher && (
+
+          <div
+            style={{
+              position: "fixed",
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              background: "rgba(0, 0, 0, 0.55)",
+              display: "flex",
+              justifyContent: "center",
+              alignItems: "center",
+              zIndex: 9999
+            }}
+          >
+
+            <div
+              style={{
+                width: "420px",
+                background: "white",
+                borderRadius: "12px",
+                padding: "25px",
+                boxShadow: "0 10px 30px rgba(0,0,0,0.25)"
+              }}
+            >
+
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  marginBottom: "20px"
+                }}
+              >
+
+                <h2 style={{ margin: 0 }}>
+                  Teacher Details
+                </h2>
+
+                <button
+                  onClick={() => setViewTeacher(null)}
+                  style={{
+                    border: "none",
+                    background: "transparent",
+                    fontSize: "28px",
+                    cursor: "pointer"
+                  }}
+                >
+                  ×
+                </button>
+
+              </div>
+
+
+              <div
+                style={{
+                  width: "70px",
+                  height: "70px",
+                  borderRadius: "50%",
+                  background: "#e8eefc",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  fontSize: "28px",
+                  fontWeight: "bold",
+                  margin: "0 auto 15px"
+                }}
+              >
+                {viewTeacher.name.charAt(0)}
+              </div>
+
+
+              <h3
+                style={{
+                  textAlign: "center",
+                  marginBottom: "5px"
+                }}
+              >
+                {viewTeacher.name}
+              </h3>
+
+
+              <p
+                style={{
+                  textAlign: "center",
+                  marginTop: 0,
+                  color: "#666"
+                }}
+              >
+                {viewTeacher.email}
+              </p>
+
+
+              <div
+                style={{
+                  marginTop: "20px",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "12px"
+                }}
+              >
+
+                <div>
+                  <strong>Teacher ID:</strong>{" "}
+                  {viewTeacher.id}
+                </div>
+
+                <div>
+                  <strong>Department:</strong>{" "}
+                  {viewTeacher.department}
+                </div>
+
+                <div>
+                  <strong>Designation:</strong>{" "}
+                  {viewTeacher.designation}
+                </div>
+
+                <div>
+                  <strong>Status:</strong>{" "}
+                  {viewTeacher.status}
+                </div>
+
+              </div>
+
+
+              <button
+                onClick={() => setViewTeacher(null)}
+                style={{
+                  width: "100%",
+                  marginTop: "25px",
+                  padding: "10px",
+                  border: "none",
+                  borderRadius: "6px",
+                  cursor: "pointer",
+                  background: "#333",
+                  color: "white"
+                }}
+              >
+                Close
+              </button>
+
+            </div>
+
+          </div>
+
+        )}
+
+
+        {/* FILTERS */}
 
         <div className="filters">
 
@@ -127,7 +565,7 @@ function Teachers() {
         </div>
 
 
-        {/* Table */}
+        {/* TABLE */}
 
         <div className="table-container">
 
@@ -154,7 +592,9 @@ function Teachers() {
                 <tr key={teacher.id}>
 
                   <td>
-                    <strong>{teacher.id}</strong>
+                    <strong>
+                      {teacher.id}
+                    </strong>
                   </td>
 
 
@@ -212,15 +652,38 @@ function Teachers() {
 
                     <div className="action-buttons">
 
-                      <button title="View">
+                      {/* VIEW */}
+
+                      <button
+                        title="View"
+                        onClick={() =>
+                          handleView(teacher)
+                        }
+                      >
                         <Eye size={16} />
                       </button>
 
-                      <button title="Edit">
+
+                      {/* EDIT */}
+
+                      <button
+                        title="Edit"
+                        onClick={() =>
+                          handleEdit(teacher)
+                        }
+                      >
                         <Pencil size={16} />
                       </button>
 
-                      <button title="Delete">
+
+                      {/* DELETE */}
+
+                      <button
+                        title="Delete"
+                        onClick={() =>
+                          handleDelete(teacher.id)
+                        }
+                      >
                         <Trash2 size={16} />
                       </button>
 
@@ -238,13 +701,17 @@ function Teachers() {
 
 
           {filteredTeachers.length === 0 && (
+
             <div className="no-results">
               No teachers found.
             </div>
+
           )}
 
         </div>
 
+
+        {/* FOOTER */}
 
         <div className="table-footer">
 
