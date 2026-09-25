@@ -40,7 +40,6 @@ function App() {
         <Route path="/teacher/students" element={<TeacherStudents />} />
         <Route path="/teacher/performance" element={<TeacherPerformance />} />
         <Route path="/teacher/notifications"element={<TeacherNotifications />} />
-        <Route path="/student" element={<StudentDashboard />} />
         <Route path="/student/attendance" element={<StudentAttendance />} />
         <Route path="/student/performance" element={<StudentPerformance />} />
         <Route path="/student/courses" element={<StudentCourses />} />
