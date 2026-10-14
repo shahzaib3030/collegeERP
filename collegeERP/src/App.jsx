@@ -1,24 +1,26 @@
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import Login from "./pages/Login";
-import AdminDashboard from "./pages/AdminDashboard";
-import TeacherDashboard from "./pages/TeacherDashboard";
-import StudentDashboard from "./pages/StudentDashboard";
-import Students from "./pages/Students";
-import Teachers from "./pages/Teachers";
-import Departments from "./pages/Departments";
-import Courses from "./pages/Courses";
-import Attendance from "./pages/Attendance";
-import Performance from "./pages/Performance";
-import Notifications from "./pages/Notifications";
-import TeacherClasses from "./pages/TeacherClasses";
-import TeacherAttendance from "./pages/TeacherAttendance";
-import TeacherStudents from "./pages/TeacherStudents";
-import TeacherPerformance from "./pages/TeacherPerformance";
-import TeacherNotifications from "./pages/TeacherNotifications";
-import StudentAttendance from "./pages/StudentAttendance";
-import StudentPerformance from "./pages/StudentPerformance";
-import StudentCourses from "./pages/StudentCourses";
-import StudentNotifications from "./pages/StudentNotifications";
+import AdminDashboard from "./pages/admin/AdminDashboard";
+import TeacherDashboard from "./pages/teacher/TeacherDashboard";
+import StudentDashboard from "./pages/student/StudentDashboard";
+import Students from "./pages/admin/Students";
+import Teachers from "./pages/admin/Teachers";
+import Departments from "./pages/admin/Departments";
+import Courses from "./pages/admin/Courses";
+import Attendance from "./pages/admin/Attendance";
+import Performance from "./pages/admin/Performance";
+import Notifications from "./pages/admin/Notifications";
+import TeacherClasses from "./pages/teacher/TeacherClasses";
+import TeacherAttendance from "./pages/teacher/TeacherAttendance";
+import TeacherStudents from "./pages/teacher/TeacherStudents";
+import TeacherPerformance from "./pages/teacher/TeacherPerformance";
+import TeacherNotifications from "./pages/teacher/TeacherNotifications";
+import StudentAttendance from "./pages/student/StudentAttendance";
+import StudentPerformance from "./pages/student/StudentPerformance";
+import StudentCourses from "./pages/student/StudentCourses";
+import StudentNotifications from "./pages/student/StudentNotifications";
 
 function App() {
   return (

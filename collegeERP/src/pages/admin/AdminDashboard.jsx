@@ -1,5 +1,7 @@
-import { useState } from "react";
-import Layout from "../components/Layout";
+import { useEffect, useState } from "react";
+import Layout from "../../components/Layout";
+import { useNavigate } from "react-router-dom";
+
 
 import {
   Users,
@@ -18,35 +20,207 @@ import {
 } from "lucide-react";
 
 function AdminDashboard() {
+const navigate = useNavigate();
+const [totalStudents, setTotalStudents] = useState(0);
+const [totalTeachers, setTotalTeachers] = useState(0);
+const [totalDepartments, setTotalDepartments] = useState(0);
+const [totalCourses, setTotalCourses] = useState(0);
+const [attendancePercentage, setAttendancePercentage] = useState(0);
+const [totalPresent, setTotalPresent] = useState(0);
+const [totalAbsent, setTotalAbsent] = useState(0);
 
+
+useEffect(() => {
+  // Fetch students
+  fetch("http://localhost:5000/api/students")
+    .then((response) => {
+      if (!response.ok) {
+        throw new Error("Failed to fetch students");
+      }
+      return response.json();
+    })
+    .then((students) => {
+      setTotalStudents(
+        Array.isArray(students) ? students.length : 0
+      );
+    })
+    .catch((error) => {
+      console.error("Error fetching students:", error);
+    });
+
+  // Fetch teachers
+  fetch("http://localhost:5000/api/teachers")
+    .then((response) => {
+      if (!response.ok) {
+        throw new Error("Failed to fetch teachers");
+      }
+      return response.json();
+    })
+    .then((teachers) => {
+      setTotalTeachers(
+        Array.isArray(teachers) ? teachers.length : 0
+      );
+    })
+    .catch((error) => {
+      console.error("Error fetching teachers:", error);
+    });
+
+  // Fetch departments
+  fetch("http://localhost:5000/api/departments")
+    .then((response) => {
+      if (!response.ok) {
+        throw new Error("Failed to fetch departments");
+      }
+      return response.json();
+    })
+    .then((departments) => {
+      setTotalDepartments(
+        Array.isArray(departments) ? departments.length : 0
+      );
+    })
+    .catch((error) => {
+      console.error("Error fetching departments:", error);
+    });
+    
+  // Fetch courses
+  fetch("http://localhost:5000/api/courses")
+    .then((response) => {
+      if (!response.ok) {
+        throw new Error("Failed to fetch courses");
+      }
+      return response.json();
+    })
+    .then((courses) => {
+      setTotalCourses(
+        Array.isArray(courses) ? courses.length : 0
+      );
+    })
+    .catch((error) => {
+      console.error("Error fetching courses:", error);
+    });
+
+  // Fetch attendance
+  
+  
+  // Fetch attendance for a selected date
+  const fetchAttendanceForDate = (selectedDate) => {
+    fetch("http://localhost:5000/api/attendance")
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error("Failed to fetch attendance");
+        }
+        return response.json();
+      })
+      .then((records) => {
+        if (!Array.isArray(records)) {
+          throw new Error("Invalid attendance data");
+        }
+
+        const selectedRecords = records.filter(
+          (record) => record.date === selectedDate
+        );
+
+        const present = selectedRecords.filter(
+          (record) => record.present === true
+        ).length;
+
+        const absent = selectedRecords.filter(
+          (record) => record.present === false
+        ).length;
+
+        const total = present + absent;
+
+        setTotalPresent(present);
+        setTotalAbsent(absent);
+
+        setAttendancePercentage(
+          total > 0 ? Math.round((present / total) * 100) : 0
+        );
+      })
+      .catch((error) => {
+        console.error("Error fetching attendance:", error);
+      });
+  };
+
+  // Initially display today's attendance
+  const now = new Date();
+  const todayString =
+    `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+const selectedDate =
+  localStorage.getItem("attendanceSelectedDate") || todayString;
+
+fetchAttendanceForDate(selectedDate);
+  // Remember the date selected on the Attendance page
+ const handleAttendanceDateChanged = (event) => {
+  const selectedDate = event.detail?.date;
+
+  if (selectedDate) {
+    localStorage.setItem("attendanceSelectedDate", selectedDate);
+    fetchAttendanceForDate(selectedDate);
+  }
+};
+
+  // Refresh after attendance is saved
+ const handleAttendanceUpdated = (event) => {
+  const selectedDate =
+    event.detail?.date ||
+    localStorage.getItem("attendanceSelectedDate") ||
+    todayString;
+
+  localStorage.setItem("attendanceSelectedDate", selectedDate);
+  fetchAttendanceForDate(selectedDate);
+};
+
+  window.addEventListener(
+    "attendanceDateChanged",
+    handleAttendanceDateChanged
+  );
+
+  window.addEventListener(
+    "attendanceUpdated",
+    handleAttendanceUpdated
+  );
+
+  return () => {
+    window.removeEventListener(
+      "attendanceDateChanged",
+      handleAttendanceDateChanged
+    );
+
+    window.removeEventListener(
+      "attendanceUpdated",
+      handleAttendanceUpdated
+    );
+  };
+}, []);
   // -----------------------------
   // Statistics
   // -----------------------------
   const statistics = [
-    {
-      title: "Total Students",
-      value: "1,250",
-      info: "+8% from last month",
-      icon: GraduationCap
-    },
-    {
-      title: "Total Teachers",
-      value: "85",
-      info: "+3 new this month",
-      icon: Users
-    },
-    {
-      title: "Departments",
-      value: "12",
-      info: "All departments active",
-      icon: Building2
-    },
-    {
-      title: "Total Courses",
-      value: "48",
-      info: "Across all departments",
-      icon: BookOpen
-    }
+   {
+  title: "Total Students",
+  value: totalStudents.toLocaleString("en-IN"),
+  info: "Registered students",
+  icon: GraduationCap
+},
+{
+  title: "Total Teachers",
+  value: totalTeachers.toLocaleString("en-IN"),
+  info: "Registered teachers",
+  icon: Users
+},
+   {
+  title: "Departments",
+  value: totalDepartments.toLocaleString("en-IN"),
+  info: "Registered departments",
+  icon: Building2
+},
+   {
+  title: "Courses",
+  value: totalCourses.toLocaleString("en-IN"),
+  info: "Registered courses",
+  icon: BookOpen
+},
   ];
 
 
@@ -192,24 +366,21 @@ function AdminDashboard() {
 
             <div className="attendance-number">
 
-              <strong>87%</strong>
+  <strong>{attendancePercentage}%</strong>
 
-              <span>
-                Average Attendance
-              </span>
+  <span>
+    Average Attendance
+  </span>
 
-            </div>
+</div>
 
 
-            <div className="attendance-bar">
-
-              <div
-                className="attendance-fill"
-                style={{ width: "87%" }}
-              ></div>
-
-            </div>
-
+         <div className="attendance-bar">
+  <div
+    className="attendance-fill"
+    style={{ width: `${attendancePercentage}%` }}
+  ></div>
+</div>
 
             <div className="attendance-details">
 
@@ -221,9 +392,9 @@ function AdminDashboard() {
                   Present
                 </span>
 
-                <strong>
-                  1,087
-                </strong>
+<strong>
+  {totalPresent.toLocaleString("en-IN")}
+</strong>
 
               </div>
 
@@ -236,9 +407,9 @@ function AdminDashboard() {
                   Absent
                 </span>
 
-                <strong>
-                  163
-                </strong>
+              <strong>
+  {totalAbsent.toLocaleString("en-IN")}
+</strong>
 
               </div>
 
@@ -515,14 +686,10 @@ function AdminDashboard() {
             </div>
 
 
-            <button
-              className="add-department-btn"
-              onClick={() => {
-                alert(
-                  "Add Department feature will be connected to the backend next."
-                );
-              }}
-            >
+          <button
+  className="add-department-btn"
+  onClick={() => navigate("/admin/departments")}
+>
               <Plus size={17} />
               Add Department
             </button>
@@ -601,58 +768,29 @@ function AdminDashboard() {
           <div className="quick-actions">
 
 
-            <button
-              onClick={() =>
-                alert("Student Management will be added next.")
-              }
-            >
-              <GraduationCap size={22} />
+<div className="quick-actions">
 
-              <span>
-                Manage Students
-              </span>
-            </button>
+  <button onClick={() => navigate("/admin/students")}>
+    <GraduationCap size={22} />
+    <span>Manage Students</span>
+  </button>
 
+  <button onClick={() => navigate("/admin/teachers")}>
+    <Users size={22} />
+    <span>Manage Teachers</span>
+  </button>
 
-            <button
-              onClick={() =>
-                alert("Teacher Management will be added next.")
-              }
-            >
-              <Users size={22} />
+  <button onClick={() => navigate("/admin/courses")}>
+    <BookOpen size={22} />
+    <span>Manage Courses</span>
+  </button>
 
-              <span>
-                Manage Teachers
-              </span>
-            </button>
+  <button onClick={() => navigate("/admin/attendance")}>
+    <BarChart3 size={22} />
+    <span>Attendance Analytics</span>
+  </button>
 
-
-            <button
-              onClick={() =>
-                alert("Course Management will be added next.")
-              }
-            >
-              <BookOpen size={22} />
-
-              <span>
-                Manage Courses
-              </span>
-            </button>
-
-
-            <button
-              onClick={() =>
-                alert("Attendance Analytics will be added next.")
-              }
-            >
-              <BarChart3 size={22} />
-
-              <span>
-                Attendance Analytics
-              </span>
-            </button>
-
-
+</div>
           </div>
 
         </div>

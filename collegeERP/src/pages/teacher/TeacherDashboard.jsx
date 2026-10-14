@@ -1,5 +1,5 @@
-import Layout from "../components/Layout";
-import TodayClasses from "../components/TodayClasses";
+import Layout from "../../components/Layout";
+import TodayClasses from "../../components/TodayClasses";
 import {
   BookOpen,
   Users,

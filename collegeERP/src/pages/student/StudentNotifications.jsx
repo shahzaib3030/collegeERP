@@ -1,55 +1,52 @@
 import { useState } from "react";
-import Layout from "../components/Layout";
+import Layout from "../../components/Layout";
 import {
   Bell,
-  CheckCircle,
-  Trash2
+  CheckCircle
 } from "lucide-react";
 
-function TeacherNotifications() {
+function StudentNotifications() {
 
   const [notifications, setNotifications] = useState([
     {
-      id: "TN001",
-      title: "Attendance Reminder",
+      id: "SN001",
+      title: "Mid Semester Exam",
       message:
-        "Please make sure today's attendance is updated for all your classes.",
-      type: "Attendance",
+        "Mid semester examinations will begin next week.",
+      type: "Exam",
       date: "18 Sep 2026",
       read: false
     },
     {
-      id: "TN002",
-      title: "Assignment Review",
+      id: "SN002",
+      title: "Assignment Submission",
       message:
-        "12 student assignments are waiting for your review.",
+        "Submit your DBMS assignment before Friday.",
       type: "Assignment",
       date: "18 Sep 2026",
       read: false
     },
     {
-      id: "TN003",
-      title: "Faculty Meeting",
+      id: "SN003",
+      title: "Attendance Reminder",
       message:
-        "A faculty meeting is scheduled for tomorrow at 11:00 AM.",
-      type: "General",
+        "Your attendance should remain above the required percentage.",
+      type: "Attendance",
       date: "17 Sep 2026",
       read: true
     },
     {
-      id: "TN004",
-      title: "Performance Update",
+      id: "SN004",
+      title: "Course Update",
       message:
-        "Please update the marks for the latest assessment.",
-      type: "Performance",
+        "The Web Technologies class schedule has been updated.",
+      type: "Course",
       date: "16 Sep 2026",
       read: true
     }
   ]);
 
-
   const markAsRead = (id) => {
-
     setNotifications(
       notifications.map((notification) =>
         notification.id === id
@@ -62,24 +59,12 @@ function TeacherNotifications() {
     );
   };
 
-
-  const deleteNotification = (id) => {
-
-    setNotifications(
-      notifications.filter(
-        (notification) => notification.id !== id
-      )
-    );
-  };
-
-
   const unreadCount = notifications.filter(
     (notification) => !notification.read
   ).length;
 
-
   return (
-    <Layout role="teacher">
+    <Layout role="student">
 
       <div className="students-page">
 
@@ -91,7 +76,7 @@ function TeacherNotifications() {
             <h1>Notifications</h1>
 
             <p>
-              View important updates and notifications.
+              View important academic updates and announcements.
             </p>
           </div>
 
@@ -128,7 +113,7 @@ function TeacherNotifications() {
         </div>
 
 
-        {/* NOTIFICATIONS */}
+        {/* NOTIFICATION LIST */}
 
         <div
           style={{
@@ -152,10 +137,9 @@ function TeacherNotifications() {
                 padding: "20px",
                 display: "flex",
                 justifyContent: "space-between",
+                alignItems: "flex-start",
                 gap: "20px",
-                boxShadow: notification.read
-                  ? "0 4px 14px rgba(0,0,0,0.04)"
-                  : "0 5px 18px rgba(79,70,229,0.08)"
+                boxShadow: "0 4px 14px rgba(0,0,0,0.05)"
               }}
             >
 
@@ -201,9 +185,7 @@ function TeacherNotifications() {
                     </h3>
 
                     {!notification.read && (
-                      <span
-                        className="status active-status"
-                      >
+                      <span className="status active-status">
                         New
                       </span>
                     )}
@@ -246,67 +228,30 @@ function TeacherNotifications() {
               </div>
 
 
-              <div
-                style={{
-                  display: "flex",
-                  gap: "8px",
-                  alignItems: "flex-start"
-                }}
-              >
-
-                {!notification.read && (
-
-                  <button
-                    title="Mark as read"
-                    onClick={() =>
-                      markAsRead(notification.id)
-                    }
-                    style={{
-                      border: "none",
-                      background: "#ecfdf3",
-                      color: "#15803d",
-                      borderRadius: "8px",
-                      padding: "9px",
-                      cursor: "pointer"
-                    }}
-                  >
-                    <CheckCircle size={17} />
-                  </button>
-
-                )}
-
+              {!notification.read && (
 
                 <button
-                  title="Delete"
+                  title="Mark as read"
                   onClick={() =>
-                    deleteNotification(notification.id)
+                    markAsRead(notification.id)
                   }
                   style={{
                     border: "none",
-                    background: "#fff1f2",
-                    color: "#dc2626",
+                    background: "#ecfdf3",
+                    color: "#15803d",
                     borderRadius: "8px",
                     padding: "9px",
                     cursor: "pointer"
                   }}
                 >
-                  <Trash2 size={17} />
+                  <CheckCircle size={18} />
                 </button>
 
-              </div>
+              )}
 
             </div>
 
           ))}
-
-
-          {notifications.length === 0 && (
-
-            <div className="no-results">
-              No notifications available.
-            </div>
-
-          )}
 
         </div>
 
@@ -326,4 +271,4 @@ function TeacherNotifications() {
   );
 }
 
-export default TeacherNotifications;
+export default StudentNotifications;

@@ -1,80 +1,86 @@
 import { useState } from "react";
-import Layout from "../components/Layout";
+import Layout from "../../components/Layout";
 import {
   BookOpen,
-  Users,
   Clock,
+  User,
   Eye
 } from "lucide-react";
 
-function TeacherClasses() {
+function StudentCourses() {
 
-  const [selectedClass, setSelectedClass] = useState(null);
+  const [viewCourse, setViewCourse] = useState(null);
 
-  const classes = [
+  const courses = [
     {
-      id: "CLS001",
-      course: "Database Management System",
-      code: "CSE301",
-      department: "Computer Science",
+      id: "CSE301",
+      name: "Database Management System",
+      teacher: "Dr. Rajesh Kumar",
+      credits: 4,
       semester: "5th",
-      students: 48,
       room: "Room 204",
-      time: "09:00 AM - 10:00 AM",
-      schedule: "Monday, Wednesday, Friday"
+      schedule: "Monday, Wednesday, Friday",
+      time: "09:00 AM - 10:00 AM"
     },
     {
-      id: "CLS002",
-      course: "Web Technologies",
-      code: "CSE305",
-      department: "Computer Science",
+      id: "CSE305",
+      name: "Web Technologies",
+      teacher: "Dr. Neha Sharma",
+      credits: 3,
       semester: "5th",
-      students: 42,
       room: "Lab 2",
-      time: "11:00 AM - 12:00 PM",
-      schedule: "Tuesday, Thursday"
+      schedule: "Tuesday, Thursday",
+      time: "11:00 AM - 12:00 PM"
     },
     {
-      id: "CLS003",
-      course: "Data Structures",
-      code: "CSE201",
-      department: "Computer Science",
-      semester: "3rd",
-      students: 51,
+      id: "CSE201",
+      name: "Data Structures",
+      teacher: "Amit Verma",
+      credits: 4,
+      semester: "5th",
       room: "Room 105",
-      time: "02:00 PM - 03:00 PM",
-      schedule: "Monday, Wednesday"
+      schedule: "Monday, Wednesday",
+      time: "02:00 PM - 03:00 PM"
     },
     {
-      id: "CLS004",
-      course: "Computer Networks",
-      code: "CSE401",
-      department: "Computer Science",
-      semester: "7th",
-      students: 38,
+      id: "CSE401",
+      name: "Computer Networks",
+      teacher: "Dr. Priya Mehta",
+      credits: 4,
+      semester: "5th",
       room: "Room 301",
-      time: "10:00 AM - 11:00 AM",
-      schedule: "Tuesday, Thursday"
+      schedule: "Tuesday, Thursday",
+      time: "10:00 AM - 11:00 AM"
     },
     {
-      id: "CLS005",
-      course: "Software Engineering",
-      code: "CSE402",
-      department: "Computer Science",
-      semester: "7th",
-      students: 35,
+      id: "CSE402",
+      name: "Software Engineering",
+      teacher: "Dr. Rajesh Kumar",
+      credits: 3,
+      semester: "5th",
       room: "Room 302",
-      time: "03:00 PM - 04:00 PM",
-      schedule: "Wednesday, Friday"
+      schedule: "Wednesday, Friday",
+      time: "03:00 PM - 04:00 PM"
+    },
+    {
+      id: "CSE403",
+      name: "Artificial Intelligence",
+      teacher: "Dr. Neha Sharma",
+      credits: 3,
+      semester: "5th",
+      room: "Lab 3",
+      schedule: "Monday, Thursday",
+      time: "12:00 PM - 01:00 PM"
     }
   ];
 
-  const handleView = (item) => {
-    setSelectedClass(item);
-  };
+  const totalCredits = courses.reduce(
+    (total, course) => total + course.credits,
+    0
+  );
 
   return (
-    <Layout role="teacher">
+    <Layout role="student">
 
       <div className="students-page">
 
@@ -83,10 +89,10 @@ function TeacherClasses() {
         <div className="page-header">
 
           <div>
-            <h1>My Classes</h1>
+            <h1>My Courses</h1>
 
             <p>
-              View and manage the classes assigned to you.
+              View your enrolled courses and class schedule.
             </p>
           </div>
 
@@ -102,8 +108,8 @@ function TeacherClasses() {
             <BookOpen size={25} />
 
             <div>
-              <h3>Total Classes</h3>
-              <h2>{classes.length}</h2>
+              <h3>Total Courses</h3>
+              <h2>{courses.length}</h2>
             </div>
 
           </div>
@@ -111,28 +117,11 @@ function TeacherClasses() {
 
           <div className="card">
 
-            <Users size={25} />
+            <BookOpen size={25} />
 
             <div>
-              <h3>Total Students</h3>
-              <h2>
-                {classes.reduce(
-                  (total, item) => total + item.students,
-                  0
-                )}
-              </h2>
-            </div>
-
-          </div>
-
-
-          <div className="card">
-
-            <Clock size={25} />
-
-            <div>
-              <h3>Today's Classes</h3>
-              <h2>3</h2>
+              <h3>Total Credits</h3>
+              <h2>{totalCredits}</h2>
             </div>
 
           </div>
@@ -140,7 +129,7 @@ function TeacherClasses() {
         </div>
 
 
-        {/* CLASS CARDS */}
+        {/* COURSE CARDS */}
 
         <div
           style={{
@@ -151,10 +140,10 @@ function TeacherClasses() {
           }}
         >
 
-          {classes.map((item) => (
+          {courses.map((course) => (
 
             <div
-              key={item.id}
+              key={course.id}
               style={{
                 background: "white",
                 border: "1px solid #e5e7eb",
@@ -168,19 +157,14 @@ function TeacherClasses() {
                 style={{
                   display: "flex",
                   justifyContent: "space-between",
-                  alignItems: "flex-start",
                   gap: "15px"
                 }}
               >
 
                 <div>
 
-                  <h2
-                    style={{
-                      margin: "0 0 6px"
-                    }}
-                  >
-                    {item.course}
+                  <h2 style={{ margin: "0 0 6px" }}>
+                    {course.name}
                   </h2>
 
                   <p
@@ -189,13 +173,13 @@ function TeacherClasses() {
                       color: "#666"
                     }}
                   >
-                    {item.code}
+                    {course.id}
                   </p>
 
                 </div>
 
                 <span className="status active-status">
-                  Active
+                  {course.credits} Credits
                 </span>
 
               </div>
@@ -203,78 +187,62 @@ function TeacherClasses() {
 
               <div
                 style={{
-                  display: "grid",
-                  gridTemplateColumns: "1fr 1fr",
-                  gap: "15px",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "12px",
                   marginTop: "20px"
                 }}
               >
 
-                <div>
-                  <strong>Department</strong>
-                  <p style={{ margin: "5px 0 0", color: "#666" }}>
-                    {item.department}
-                  </p>
-                </div>
-
-                <div>
-                  <strong>Semester</strong>
-                  <p style={{ margin: "5px 0 0", color: "#666" }}>
-                    {item.semester}
-                  </p>
-                </div>
-
-                <div>
-                  <strong>Students</strong>
-                  <p style={{ margin: "5px 0 0", color: "#666" }}>
-                    {item.students}
-                  </p>
-                </div>
-
-                <div>
-                  <strong>Room</strong>
-                  <p style={{ margin: "5px 0 0", color: "#666" }}>
-                    {item.room}
-                  </p>
-                </div>
-
-              </div>
-
-
-              <div
-                style={{
-                  marginTop: "18px",
-                  padding: "12px",
-                  background: "#f8fafc",
-                  borderRadius: "9px"
-                }}
-              >
-
-                <strong>Schedule</strong>
-
-                <p
+                <div
                   style={{
-                    margin: "5px 0",
-                    color: "#666"
+                    display: "flex",
+                    gap: "10px",
+                    alignItems: "center"
                   }}
                 >
-                  {item.schedule}
-                </p>
+                  <User size={18} />
 
-                <p
+                  <span>
+                    {course.teacher}
+                  </span>
+                </div>
+
+
+                <div
                   style={{
-                    margin: 0,
-                    color: "#666"
+                    display: "flex",
+                    gap: "10px",
+                    alignItems: "center"
                   }}
                 >
-                  {item.time}
-                </p>
+                  <BookOpen size={18} />
+
+                  <span>
+                    Semester {course.semester}
+                  </span>
+                </div>
+
+
+                <div
+                  style={{
+                    display: "flex",
+                    gap: "10px",
+                    alignItems: "center"
+                  }}
+                >
+                  <Clock size={18} />
+
+                  <span>
+                    {course.schedule}
+                  </span>
+                </div>
 
               </div>
 
 
               <button
-                onClick={() => handleView(item)}
+                onClick={() => setViewCourse(course)}
                 style={{
                   marginTop: "18px",
                   padding: "10px 15px",
@@ -288,7 +256,7 @@ function TeacherClasses() {
                 }}
               >
                 <Eye size={17} />
-                View Class
+                View Details
               </button>
 
             </div>
@@ -298,9 +266,9 @@ function TeacherClasses() {
         </div>
 
 
-        {/* VIEW CLASS POPUP */}
+        {/* VIEW COURSE POPUP */}
 
-        {selectedClass && (
+        {viewCourse && (
 
           <div
             style={{
@@ -316,7 +284,7 @@ function TeacherClasses() {
 
             <div
               style={{
-                width: "430px",
+                width: "440px",
                 background: "white",
                 borderRadius: "14px",
                 padding: "25px",
@@ -333,11 +301,11 @@ function TeacherClasses() {
               >
 
                 <h2 style={{ margin: 0 }}>
-                  Class Details
+                  Course Details
                 </h2>
 
                 <button
-                  onClick={() => setSelectedClass(null)}
+                  onClick={() => setViewCourse(null)}
                   style={{
                     border: "none",
                     background: "transparent",
@@ -352,11 +320,11 @@ function TeacherClasses() {
 
 
               <h3 style={{ marginTop: "25px" }}>
-                {selectedClass.course}
+                {viewCourse.name}
               </h3>
 
               <p style={{ color: "#666" }}>
-                {selectedClass.code}
+                {viewCourse.id}
               </p>
 
 
@@ -370,40 +338,40 @@ function TeacherClasses() {
               >
 
                 <div>
-                  <strong>Department:</strong>{" "}
-                  {selectedClass.department}
+                  <strong>Teacher:</strong>{" "}
+                  {viewCourse.teacher}
+                </div>
+
+                <div>
+                  <strong>Credits:</strong>{" "}
+                  {viewCourse.credits}
                 </div>
 
                 <div>
                   <strong>Semester:</strong>{" "}
-                  {selectedClass.semester}
-                </div>
-
-                <div>
-                  <strong>Students:</strong>{" "}
-                  {selectedClass.students}
+                  {viewCourse.semester}
                 </div>
 
                 <div>
                   <strong>Room:</strong>{" "}
-                  {selectedClass.room}
+                  {viewCourse.room}
                 </div>
 
                 <div>
                   <strong>Schedule:</strong>{" "}
-                  {selectedClass.schedule}
+                  {viewCourse.schedule}
                 </div>
 
                 <div>
                   <strong>Time:</strong>{" "}
-                  {selectedClass.time}
+                  {viewCourse.time}
                 </div>
 
               </div>
 
 
               <button
-                onClick={() => setSelectedClass(null)}
+                onClick={() => setViewCourse(null)}
                 style={{
                   width: "100%",
                   marginTop: "25px",
@@ -430,4 +398,4 @@ function TeacherClasses() {
   );
 }
 
-export default TeacherClasses;
+export default StudentCourses;

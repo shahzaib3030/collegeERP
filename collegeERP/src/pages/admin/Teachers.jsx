@@ -1,5 +1,5 @@
-import { useState } from "react";
-import Layout from "../components/Layout";
+import { useEffect, useState } from "react";
+import Layout from "../../components/Layout";
 import {
   Search,
   Plus,
@@ -26,48 +26,42 @@ function Teachers() {
     status: "Active"
   });
 
-  const [teachers, setTeachers] = useState([
-    {
-      id: "TCH001",
-      name: "Dr. Rajesh Kumar",
-      email: "rajesh.kumar@college.edu",
-      department: "Computer Science",
-      designation: "Professor",
-      status: "Active"
-    },
-    {
-      id: "TCH002",
-      name: "Dr. Neha Sharma",
-      email: "neha.sharma@college.edu",
-      department: "Information Technology",
-      designation: "Associate Professor",
-      status: "Active"
-    },
-    {
-      id: "TCH003",
-      name: "Amit Verma",
-      email: "amit.verma@college.edu",
-      department: "Mechanical",
-      designation: "Assistant Professor",
-      status: "Active"
-    },
-    {
-      id: "TCH004",
-      name: "Dr. Priya Mehta",
-      email: "priya.mehta@college.edu",
-      department: "Electronics",
-      designation: "Professor",
-      status: "Active"
-    },
-    {
-      id: "TCH005",
-      name: "Sandeep Singh",
-      email: "sandeep.singh@college.edu",
-      department: "Computer Science",
-      designation: "Assistant Professor",
-      status: "Inactive"
-    }
-  ]);
+  const [teachers, setTeachers] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [apiError, setApiError] = useState("");
+
+  const API_URL = "http://localhost:5000/api/teachers";
+
+  const normalizeTeacher = (teacher) => ({
+    ...teacher,
+    id: teacher.teacherId || teacher.id,
+    department: ({
+      CSE: "Computer Science",
+      IT: "Information Technology",
+      ME: "Mechanical",
+      ECE: "Electronics",
+    })[teacher.department] || teacher.department,
+    designation: teacher.designation || "Assistant Professor",
+  });
+
+  useEffect(() => {
+    const fetchTeachers = async () => {
+      try {
+        setLoading(true);
+        setApiError("");
+        const response = await fetch(API_URL);
+        if (!response.ok) throw new Error("Failed to load teachers");
+        const data = await response.json();
+        setTeachers(data.map(normalizeTeacher));
+      } catch (error) {
+        setApiError(error.message || "Could not connect to the teachers API");
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchTeachers();
+  }, []);
 
 
   // FILTER TEACHERS
@@ -87,45 +81,55 @@ function Teachers() {
 
 
   // ADD TEACHER
-
-  const handleAddTeacher = () => {
-
-    if (
-      !newTeacher.id ||
-      !newTeacher.name ||
-      !newTeacher.email
-    ) {
+  const handleAddTeacher = async () => {
+    if (!newTeacher.id.trim() || !newTeacher.name.trim() || !newTeacher.email.trim()) {
       alert("Please fill all required fields");
       return;
     }
 
-    setTeachers([
-      ...teachers,
-      newTeacher
-    ]);
+    try {
+      setApiError("");
+      const response = await fetch(API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          teacherId: newTeacher.id.trim(),
+          name: newTeacher.name.trim(),
+          email: newTeacher.email.trim(),
+          department: newTeacher.department,
+          designation: newTeacher.designation,
+          status: newTeacher.status,
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || "Could not add teacher");
 
-    setNewTeacher({
-      id: "",
-      name: "",
-      email: "",
-      department: "Computer Science",
-      designation: "Assistant Professor",
-      status: "Active"
-    });
-
-    setShowForm(false);
+      setTeachers((current) => [...current, normalizeTeacher(data)]);
+      closeForm();
+    } catch (error) {
+      setApiError(error.message || "Could not add teacher");
+      alert(error.message || "Could not add teacher");
+    }
   };
-
 
   // DELETE TEACHER
+  const handleDelete = async (id) => {
+    if (!window.confirm(`Delete teacher ${id}?`)) return;
 
-  const handleDelete = (id) => {
-
-    setTeachers(
-      teachers.filter((teacher) => teacher.id !== id)
-    );
+    try {
+      setApiError("");
+      const response = await fetch(`${API_URL}/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || "Could not delete teacher");
+      setTeachers((current) => current.filter((teacher) => teacher.id !== id));
+      if (viewTeacher?.id === id) setViewTeacher(null);
+    } catch (error) {
+      setApiError(error.message || "Could not delete teacher");
+      alert(error.message || "Could not delete teacher");
+    }
   };
-
 
   // EDIT TEACHER
 
@@ -147,40 +151,38 @@ function Teachers() {
 
 
   // UPDATE TEACHER
-
-  const handleUpdateTeacher = () => {
-
-    if (
-      !newTeacher.id ||
-      !newTeacher.name ||
-      !newTeacher.email
-    ) {
+  const handleUpdateTeacher = async () => {
+    if (!newTeacher.id.trim() || !newTeacher.name.trim() || !newTeacher.email.trim()) {
       alert("Please fill all required fields");
       return;
     }
 
-    setTeachers(
-      teachers.map((teacher) =>
-        teacher.id === editingTeacher.id
-          ? newTeacher
-          : teacher
-      )
-    );
+    try {
+      setApiError("");
+      const response = await fetch(`${API_URL}/${encodeURIComponent(editingTeacher.id)}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          teacherId: newTeacher.id.trim(),
+          name: newTeacher.name.trim(),
+          email: newTeacher.email.trim(),
+          department: newTeacher.department,
+          designation: newTeacher.designation,
+          status: newTeacher.status,
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || "Could not update teacher");
 
-    setEditingTeacher(null);
-
-    setNewTeacher({
-      id: "",
-      name: "",
-      email: "",
-      department: "Computer Science",
-      designation: "Assistant Professor",
-      status: "Active"
-    });
-
-    setShowForm(false);
+      setTeachers((current) => current.map((teacher) =>
+        teacher.id === editingTeacher.id ? normalizeTeacher(data) : teacher
+      ));
+      closeForm();
+    } catch (error) {
+      setApiError(error.message || "Could not update teacher");
+      alert(error.message || "Could not update teacher");
+    }
   };
-
 
   // OPEN ADD FORM
 
@@ -567,6 +569,14 @@ function Teachers() {
 
         {/* TABLE */}
 
+        {apiError && (
+          <p role="alert" style={{ color: "#b42318", margin: "12px 0" }}>
+            {apiError}
+          </p>
+        )}
+
+        {loading && <p>Loading teachers...</p>}
+
         <div className="table-container">
 
           <table>
@@ -700,7 +710,7 @@ function Teachers() {
           </table>
 
 
-          {filteredTeachers.length === 0 && (
+          {!loading && filteredTeachers.length === 0 && (
 
             <div className="no-results">
               No teachers found.

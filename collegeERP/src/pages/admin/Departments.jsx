@@ -1,5 +1,5 @@
-import { useState } from "react";
-import Layout from "../components/Layout";
+import { useEffect, useState } from "react";
+import Layout from "../../components/Layout";
 import {
   Search,
   Plus,
@@ -10,15 +10,18 @@ import {
   BookOpen
 } from "lucide-react";
 
+const API_URL = "http://localhost:5000/api/departments";
+
 function Departments() {
-
   const [search, setSearch] = useState("");
-
   const [showForm, setShowForm] = useState(false);
   const [editingDepartment, setEditingDepartment] = useState(null);
   const [viewDepartment, setViewDepartment] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [apiError, setApiError] = useState("");
+  const [departments, setDepartments] = useState([]);
 
-  const [newDepartment, setNewDepartment] = useState({
+  const emptyDepartment = {
     id: "",
     name: "",
     code: "",
@@ -26,237 +29,152 @@ function Departments() {
     students: 0,
     courses: 0,
     status: "Active"
+  };
+  const [newDepartment, setNewDepartment] = useState(emptyDepartment);
+
+  const normalizeDepartment = (department) => ({
+    ...department,
+    id: department.departmentId || department.id,
+    students: Number(department.students || 0),
+    courses: Number(department.courses || 0),
+    status: department.status || "Active"
   });
 
-  const [departments, setDepartments] = useState([
-    {
-      id: "DEP001",
-      name: "Computer Science",
-      code: "CSE",
-      head: "Dr. Rajesh Kumar",
-      students: 420,
-      courses: 12,
-      status: "Active"
-    },
-    {
-      id: "DEP002",
-      name: "Information Technology",
-      code: "IT",
-      head: "Dr. Neha Sharma",
-      students: 310,
-      courses: 10,
-      status: "Active"
-    },
-    {
-      id: "DEP003",
-      name: "Electronics & Communication",
-      code: "ECE",
-      head: "Dr. Priya Mehta",
-      students: 280,
-      courses: 11,
-      status: "Active"
-    },
-    {
-      id: "DEP004",
-      name: "Mechanical Engineering",
-      code: "ME",
-      head: "Amit Verma",
-      students: 240,
-      courses: 9,
-      status: "Active"
-    },
-    {
-      id: "DEP005",
-      name: "Civil Engineering",
-      code: "CE",
-      head: "Dr. Anil Sharma",
-      students: 185,
-      courses: 8,
-      status: "Active"
-    },
-    {
-      id: "DEP006",
-      name: "Electrical Engineering",
-      code: "EE",
-      head: "Dr. Sunil Gupta",
-      students: 195,
-      courses: 9,
-      status: "Active"
+  const loadDepartments = async () => {
+    try {
+      setLoading(true);
+      setApiError("");
+      const response = await fetch(API_URL);
+      if (!response.ok) throw new Error("Could not load departments from the server.");
+      const data = await response.json();
+      setDepartments(Array.isArray(data) ? data.map(normalizeDepartment) : []);
+    } catch (error) {
+      setApiError(error.message || "Could not connect to the departments API.");
+    } finally {
+      setLoading(false);
     }
-  ]);
+  };
 
+  useEffect(() => {
+    loadDepartments();
+  }, []);
 
-  // SEARCH
+  const filteredDepartments = departments.filter((department) =>
+    (department.name || "").toLowerCase().includes(search.toLowerCase()) ||
+    (department.code || "").toLowerCase().includes(search.toLowerCase())
+  );
 
-  const filteredDepartments = departments.filter((department) => {
+  const resetForm = () => {
+    setNewDepartment({ ...emptyDepartment });
+    setEditingDepartment(null);
+    setShowForm(false);
+  };
 
-    return (
-      department.name
-        .toLowerCase()
-        .includes(search.toLowerCase()) ||
-      department.code
-        .toLowerCase()
-        .includes(search.toLowerCase())
-    );
-  });
-
-
-  // ADD DEPARTMENT
-
-  const handleAddDepartment = () => {
-
-    if (
-      !newDepartment.id ||
-      !newDepartment.name ||
-      !newDepartment.code ||
-      !newDepartment.head
-    ) {
+  const handleAddDepartment = async () => {
+    if (!newDepartment.id.trim() || !newDepartment.name.trim() || !newDepartment.code.trim() || !newDepartment.head.trim()) {
       alert("Please fill all required fields");
       return;
     }
 
-    setDepartments([
-      ...departments,
-      {
-        ...newDepartment,
-        students: Number(newDepartment.students),
-        courses: Number(newDepartment.courses)
-      }
-    ]);
-
-    setNewDepartment({
-      id: "",
-      name: "",
-      code: "",
-      head: "",
-      students: 0,
-      courses: 0,
-      status: "Active"
-    });
-
-    setShowForm(false);
+    try {
+      setApiError("");
+      const response = await fetch(API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          departmentId: newDepartment.id.trim(),
+          name: newDepartment.name.trim(),
+          code: newDepartment.code.trim().toUpperCase(),
+          head: newDepartment.head.trim(),
+          students: Number(newDepartment.students) || 0,
+          courses: Number(newDepartment.courses) || 0,
+          status: newDepartment.status
+        })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || data.error || "Could not add department. Check that its ID and code are unique.");
+     setDepartments((current) => [
+  ...current,
+  normalizeDepartment(data.department || data)
+]);
+      resetForm();
+    } catch (error) {
+      setApiError(error.message || "Could not add department.");
+      alert(error.message || "Could not add department.");
+    }
   };
 
-
-  // DELETE DEPARTMENT
-
-  const handleDelete = (id) => {
-
-    setDepartments(
-      departments.filter(
-        (department) => department.id !== id
-      )
-    );
+  const handleDelete = async (id) => {
+    if (!window.confirm(`Are you sure you want to delete department ${id}?`)) return;
+    try {
+      setApiError("");
+      const response = await fetch(`${API_URL}/${encodeURIComponent(id)}`, { method: "DELETE" });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || "Could not delete department.");
+      setDepartments((current) => current.filter((department) => department.id !== id));
+      if (viewDepartment?.id === id) setViewDepartment(null);
+    } catch (error) {
+      setApiError(error.message || "Could not delete department.");
+      alert(error.message || "Could not delete department.");
+    }
   };
-
-
-  // EDIT DEPARTMENT
 
   const handleEdit = (department) => {
-
     setEditingDepartment(department);
-
     setNewDepartment({
       id: department.id,
-      name: department.name,
-      code: department.code,
-      head: department.head,
-      students: department.students,
-      courses: department.courses,
-      status: department.status
+      name: department.name || "",
+      code: department.code || "",
+      head: department.head || "",
+      students: department.students || 0,
+      courses: department.courses || 0,
+      status: department.status || "Active"
     });
-
     setShowForm(true);
   };
 
-
-  // UPDATE DEPARTMENT
-
-  const handleUpdateDepartment = () => {
-
-    if (
-      !newDepartment.id ||
-      !newDepartment.name ||
-      !newDepartment.code ||
-      !newDepartment.head
-    ) {
+  const handleUpdateDepartment = async () => {
+    if (!newDepartment.id.trim() || !newDepartment.name.trim() || !newDepartment.code.trim() || !newDepartment.head.trim()) {
       alert("Please fill all required fields");
       return;
     }
 
-    setDepartments(
-      departments.map((department) =>
-        department.id === editingDepartment.id
-          ? {
-              ...newDepartment,
-              students: Number(newDepartment.students),
-              courses: Number(newDepartment.courses)
-            }
-          : department
-      )
-    );
-
-    setEditingDepartment(null);
-
-    setNewDepartment({
-      id: "",
-      name: "",
-      code: "",
-      head: "",
-      students: 0,
-      courses: 0,
-      status: "Active"
-    });
-
-    setShowForm(false);
+    try {
+      setApiError("");
+      const response = await fetch(`${API_URL}/${encodeURIComponent(editingDepartment.id)}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          departmentId: newDepartment.id.trim(),
+          name: newDepartment.name.trim(),
+          code: newDepartment.code.trim().toUpperCase(),
+          head: newDepartment.head.trim(),
+          students: Number(newDepartment.students) || 0,
+          courses: Number(newDepartment.courses) || 0,
+          status: newDepartment.status
+        })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || data.error || "Could not update department.");
+     const updated = normalizeDepartment(data.department || data);
+      setDepartments((current) => current.map((department) => department.id === editingDepartment.id ? updated : department));
+      setViewDepartment((current) => current?.id === editingDepartment.id ? updated : current);
+      resetForm();
+    } catch (error) {
+      setApiError(error.message || "Could not update department.");
+      alert(error.message || "Could not update department.");
+    }
   };
 
-
-  // OPEN ADD FORM
-
   const openAddForm = () => {
-
     setEditingDepartment(null);
-
-    setNewDepartment({
-      id: "",
-      name: "",
-      code: "",
-      head: "",
-      students: 0,
-      courses: 0,
-      status: "Active"
-    });
-
+    setNewDepartment({ ...emptyDepartment });
     setShowForm(true);
   };
 
+  const closeForm = () => resetForm();
 
-  // CLOSE FORM
-
-  const closeForm = () => {
-
-    setShowForm(false);
-    setEditingDepartment(null);
-
-    setNewDepartment({
-      id: "",
-      name: "",
-      code: "",
-      head: "",
-      students: 0,
-      courses: 0,
-      status: "Active"
-    });
-  };
-
-
-  // VIEW DEPARTMENT
-
-  const handleView = (department) => {
-    setViewDepartment(department);
-  };
-
+  const handleView = (department) => setViewDepartment(department);
 
   return (
     <Layout role="admin">
@@ -287,6 +205,12 @@ function Departments() {
 
         </div>
 
+
+        {apiError && (
+          <p style={{ color: "#b91c1c", margin: "12px 0" }}>{apiError}</p>
+        )}
+
+        {loading && <p>Loading departments...</p>}
 
         {/* ADD / EDIT FORM */}
 

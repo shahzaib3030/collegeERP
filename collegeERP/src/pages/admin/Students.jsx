@@ -1,5 +1,5 @@
-import { useState } from "react";
-import Layout from "../components/Layout";
+import { useEffect, useState } from "react";
+import Layout from "../../components/Layout";
 import {
   Search,
   Plus,
@@ -25,50 +25,75 @@ function Students() {
     department: "Computer Science",
     semester: "1st",
     status: "Active"
+  },
+);
+  const [students, setStudents] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [apiError, setApiError] = useState("");
+
+  const API_URL = "http://localhost:5000/api/students";
+
+  const formatSemester = (value) => {
+    if (typeof value === "string" && value.endsWith("th") ||
+        typeof value === "string" && (value.endsWith("st") || value.endsWith("nd") || value.endsWith("rd"))) {
+      return value;
+    }
+
+    const number = Number(value);
+    if (!number) return "1st";
+    if (number === 1) return "1st";
+    if (number === 2) return "2nd";
+    if (number === 3) return "3rd";
+    return `${number}th`;
+  };
+
+  const toApiStudent = (student) => ({
+    studentId: student.id.trim(),
+    name: student.name.trim(),
+    email: student.email.trim(),
+    department: student.department,
+    semester: Number.parseInt(student.semester, 10),
+    status: student.status
   });
 
-  const [students, setStudents] = useState([
-    {
-      id: "STU001",
-      name: "Rahul Sharma",
-      email: "rahul@gmail.com",
-      department: "Computer Science",
-      semester: "5th",
-      status: "Active"
-    },
-    {
-      id: "STU002",
-      name: "Aman Kumar",
-      email: "aman@gmail.com",
-      department: "Information Technology",
-      semester: "5th",
-      status: "Active"
-    },
-    {
-      id: "STU003",
-      name: "Priya Singh",
-      email: "priya@gmail.com",
-      department: "Computer Science",
-      semester: "3rd",
-      status: "Active"
-    },
-    {
-      id: "STU004",
-      name: "Arjun Mehta",
-      email: "arjun@gmail.com",
-      department: "Mechanical",
-      semester: "7th",
-      status: "Inactive"
-    },
-    {
-      id: "STU005",
-      name: "Simran Kaur",
-      email: "simran@gmail.com",
-      department: "Electronics",
-      semester: "5th",
-      status: "Active"
+  const fromApiStudent = (student) => {
+    let displayDepartment = student.department || "";
+    if (displayDepartment === "CSE") displayDepartment = "Computer Science";
+    if (displayDepartment === "IT") displayDepartment = "Information Technology";
+
+    return {
+      id: student.studentId,
+      name: student.name,
+      email: student.email || "",
+      department: displayDepartment,
+      semester: formatSemester(student.semester),
+      status: student.status || "Active",
+      mongoId: student._id
+    };
+  };
+
+  const loadStudents = async () => {
+    try {
+      setLoading(true);
+      setApiError("");
+
+      const response = await fetch(API_URL);
+      if (!response.ok) {
+        throw new Error("Could not load students from the backend.");
+      }
+
+      const data = await response.json();
+      setStudents(data.map(fromApiStudent));
+    } catch (error) {
+      setApiError(error.message || "Could not connect to the backend.");
+    } finally {
+      setLoading(false);
     }
-  ]);
+  };
+
+useEffect(() => {
+  loadStudents();
+}, []);
 
   const filteredStudents = students.filter((student) => {
 
@@ -93,42 +118,58 @@ function Students() {
 
 
   // ADD STUDENT
-  const handleAddStudent = () => {
-
-    if (
-      !newStudent.id ||
-      !newStudent.name ||
-      !newStudent.email
-    ) {
+  const handleAddStudent = async () => {
+    if (!newStudent.id.trim() || !newStudent.name.trim() || !newStudent.email.trim()) {
       alert("Please fill all required fields");
       return;
     }
 
-    setStudents([
-      ...students,
-      newStudent
-    ]);
+    try {
+      const response = await fetch(API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(toApiStudent(newStudent))
+      });
+      const result = await response.json();
 
-    setNewStudent({
-      id: "",
-      name: "",
-      email: "",
-      department: "Computer Science",
-      semester: "1st",
-      status: "Active"
-    });
+      if (!response.ok) {
+        throw new Error(result.message || "Failed to add student.");
+      }
 
-    setShowForm(false);
+      await loadStudents();
+      setNewStudent({
+        id: "",
+        name: "",
+        email: "",
+        department: "Computer Science",
+        semester: "1st",
+        status: "Active"
+      });
+      setShowForm(false);
+    } catch (error) {
+      alert(error.message || "Could not connect to the backend.");
+    }
   };
-
 
   // DELETE STUDENT
-  const handleDelete = (id) => {
-    setStudents(
-      students.filter((student) => student.id !== id)
-    );
-  };
+  const handleDelete = async (id) => {
+    if (!window.confirm(`Are you sure you want to delete ${id}?`)) return;
 
+    try {
+      const response = await fetch(`${API_URL}/${encodeURIComponent(id)}`, {
+        method: "DELETE"
+      });
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message || "Failed to delete student.");
+      }
+
+      await loadStudents();
+    } catch (error) {
+      alert(error.message || "Could not connect to the backend.");
+    }
+  };
 
   // EDIT STUDENT
   const handleEdit = (student) => {
@@ -149,39 +190,39 @@ function Students() {
 
 
   // UPDATE STUDENT
-  const handleUpdateStudent = () => {
-
-    if (
-      !newStudent.id ||
-      !newStudent.name ||
-      !newStudent.email
-    ) {
+  const handleUpdateStudent = async () => {
+    if (!newStudent.id.trim() || !newStudent.name.trim() || !newStudent.email.trim()) {
       alert("Please fill all required fields");
       return;
     }
 
-    setStudents(
-      students.map((student) =>
-        student.id === editingStudent.id
-          ? newStudent
-          : student
-      )
-    );
+    try {
+      const response = await fetch(`${API_URL}/${encodeURIComponent(editingStudent.id)}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(toApiStudent(newStudent))
+      });
+      const result = await response.json();
 
-    setEditingStudent(null);
+      if (!response.ok) {
+        throw new Error(result.message || "Failed to update student.");
+      }
 
-    setNewStudent({
-      id: "",
-      name: "",
-      email: "",
-      department: "Computer Science",
-      semester: "1st",
-      status: "Active"
-    });
-
-    setShowForm(false);
+      await loadStudents();
+      setEditingStudent(null);
+      setNewStudent({
+        id: "",
+        name: "",
+        email: "",
+        department: "Computer Science",
+        semester: "1st",
+        status: "Active"
+      });
+      setShowForm(false);
+    } catch (error) {
+      alert(error.message || "Could not connect to the backend.");
+    }
   };
-
 
   // OPEN ADD FORM
   const openAddForm = () => {
@@ -565,6 +606,16 @@ function Students() {
         </div>
 
 
+        {/* API STATUS */}
+        {apiError && (
+          <div className="no-results" role="alert">
+            {apiError} Make sure the backend and MongoDB are running.
+            <button onClick={loadStudents} style={{ marginLeft: "12px" }}>
+              Retry
+            </button>
+          </div>
+        )}
+
         {/* TABLE */}
 
         <div className="table-container">
@@ -585,7 +636,7 @@ function Students() {
 
             <tbody>
 
-              {filteredStudents.map((student) => (
+              {!loading && filteredStudents.map((student) => (
 
                 <tr key={student.id}>
 
@@ -698,12 +749,12 @@ function Students() {
           </table>
 
 
-          {filteredStudents.length === 0 && (
+          {loading && (
+            <div className="no-results">Loading students...</div>
+          )}
 
-            <div className="no-results">
-              No students found.
-            </div>
-
+          {!loading && !apiError && filteredStudents.length === 0 && (
+            <div className="no-results">No students found.</div>
           )}
 
         </div>

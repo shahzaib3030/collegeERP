@@ -1,5 +1,5 @@
-import Layout from "../components/Layout";
-import AttendancePage from "../components/AttendancePage";
+import Layout from "../../components/Layout";
+import AttendancePage from "../../components/AttendancePage";
 
 const students = [
   { id: "STU001", name: "Rahul Sharma", present: true },
