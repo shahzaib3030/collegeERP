@@ -1,4 +1,5 @@
-import { useState } from "react";
+
+import { useEffect, useMemo, useState } from "react";
 import Layout from "../../components/Layout";
 import PerformanceDetails from "../../components/PerformanceDetails";
 import {
@@ -9,69 +10,86 @@ import {
   Trash2
 } from "lucide-react";
 
-function TeacherPerformance() {
+const API_URL = "http://localhost:5000/api";
 
+function getToken() {
+  return sessionStorage.getItem("token");
+}
+
+function getHeaders() {
+  return {
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${getToken()}`
+  };
+}
+
+function getArray(data, key) {
+  if (Array.isArray(data)) return data;
+  if (Array.isArray(data?.[key])) return data[key];
+  return [];
+}
+
+function normalizeSemester(value) {
+  if (value === undefined || value === null) return "";
+
+  const semester = String(value).trim().toLowerCase();
+  const match = semester.match(/\d+/);
+
+  if (!match) return semester;
+
+  const number = Number(match[0]);
+  const suffix =
+    number === 1 ? "st" :
+    number === 2 ? "nd" :
+    number === 3 ? "rd" : "th";
+
+  return `${number}${suffix}`;
+}
+
+function normalizeDepartment(value) {
+  const department = String(value || "").trim().toLowerCase();
+
+  const aliases = {
+    cse: "computer science",
+    "computer science": "computer science",
+    it: "information technology",
+    "information technology": "information technology",
+    ece: "electronics and communication",
+    "electronics and communication": "electronics and communication"
+  };
+
+  return aliases[department] || department;
+}
+
+function TeacherPerformance() {
   const [search, setSearch] = useState("");
-  const [course, setCourse] = useState("All");
+  const [courseFilter, setCourseFilter] = useState("All");
+
+  const [courses, setCourses] = useState([]);
+  const [students, setStudents] = useState([]);
+  const [records, setRecords] = useState([]);
 
   const [showForm, setShowForm] = useState(false);
   const [editingRecord, setEditingRecord] = useState(null);
   const [viewRecord, setViewRecord] = useState(null);
 
-  const [newRecord, setNewRecord] = useState({
-    id: "",
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  const emptyRecord = {
     studentId: "",
     studentName: "",
-    course: "Database Management System",
+    course: "",
     marks: "",
-    totalMarks: 100
-  });
+    totalMarks: "100"
+  };
 
-  const [records, setRecords] = useState([
-    {
-      id: "TP001",
-      studentId: "STU001",
-      studentName: "Rahul Sharma",
-      course: "Database Management System",
-      marks: 86,
-      totalMarks: 100
-    },
-    {
-      id: "TP002",
-      studentId: "STU002",
-      studentName: "Aman Kumar",
-      course: "Database Management System",
-      marks: 74,
-      totalMarks: 100
-    },
-    {
-      id: "TP003",
-      studentId: "STU003",
-      studentName: "Priya Singh",
-      course: "Database Management System",
-      marks: 92,
-      totalMarks: 100
-    },
-    {
-      id: "TP004",
-      studentId: "STU004",
-      studentName: "Arjun Mehta",
-      course: "Database Management System",
-      marks: 61,
-      totalMarks: 100
-    },
-    {
-      id: "TP005",
-      studentId: "STU005",
-      studentName: "Simran Kaur",
-      course: "Database Management System",
-      marks: 80,
-      totalMarks: 100
-    }
-  ]);
+  const [newRecord, setNewRecord] = useState(emptyRecord);
 
   const getPercentage = (marks, totalMarks) => {
-    return Math.round((marks / totalMarks) * 100);
+    if (!Number(totalMarks)) return 0;
+    return Math.round((Number(marks) / Number(totalMarks)) * 100);
   };
 
   const getGrade = (percentage) => {
@@ -83,242 +101,435 @@ function TeacherPerformance() {
     return "F";
   };
 
+  async function request(url, options = {}) {
+    const response = await fetch(`${API_URL}${url}`, {
+      ...options,
+      headers: {
+        ...getHeaders(),
+        ...options.headers
+      }
+    });
+
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      throw new Error(data.message || "Something went wrong.");
+    }
+
+    return data;
+  }
+
+  async function loadData() {
+    setLoading(true);
+    setError("");
+
+    try {
+      const [courseData, studentData, performanceData] =
+        await Promise.all([
+          request("/courses"),
+          request("/students"),
+          request("/performance")
+        ]);
+
+      const activeCourses = getArray(courseData, "courses").filter(
+        (item) => item.status !== "Inactive"
+      );
+
+      const allStudents = getArray(studentData, "students").filter(
+        (item) => item.status !== "Inactive"
+      );
+
+      const allRecords = getArray(
+        performanceData,
+        "records"
+      ).map((record) => ({
+        ...record,
+        id: record.performanceId,
+        studentId: record.studentId || "",
+        studentName: record.studentName || "",
+        course: record.course || "",
+        marks: Number(record.marks),
+        totalMarks: Number(record.totalMarks)
+      }));
+
+      setCourses(activeCourses);
+      setStudents(allStudents);
+
+      const assignedCourseNames = new Set(
+        activeCourses.map((item) => item.name)
+      );
+
+      // Only show records for this teacher's available courses.
+      setRecords(
+        allRecords.filter((record) =>
+          assignedCourseNames.has(record.course)
+        )
+      );
+
+      if (activeCourses.length > 0) {
+        setNewRecord((previous) => ({
+          ...previous,
+          course:
+            previous.course &&
+            activeCourses.some((item) => item.name === previous.course)
+              ? previous.course
+              : activeCourses[0].name
+        }));
+      }
+    } catch (err) {
+      setError(err.message || "Unable to load performance data.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  const selectedCourse = courses.find(
+    (item) => item.name === newRecord.course
+  );
+
+  const studentsForSelectedCourse = useMemo(() => {
+    if (!selectedCourse) return [];
+
+    return students.filter((student) => {
+      const sameDepartment =
+        normalizeDepartment(student.department) ===
+        normalizeDepartment(selectedCourse.department);
+
+      const sameSemester =
+        normalizeSemester(student.semester) ===
+        normalizeSemester(selectedCourse.semester);
+
+      return sameDepartment && sameSemester;
+    });
+  }, [students, selectedCourse]);
+
+  const studentOptions = useMemo(() => {
+    const options = [...studentsForSelectedCourse];
+
+    // Keep the current student available when editing an older record.
+    if (
+      editingRecord &&
+      newRecord.studentId &&
+      !options.some(
+        (student) => student.studentId === newRecord.studentId
+      )
+    ) {
+      options.push({
+        studentId: newRecord.studentId,
+        name: newRecord.studentName
+      });
+    }
+
+    return options;
+  }, [
+    studentsForSelectedCourse,
+    editingRecord,
+    newRecord.studentId,
+    newRecord.studentName
+  ]);
+
   const filteredRecords = records.filter((record) => {
+    const searchText = search.toLowerCase();
 
     const matchesSearch =
-      record.studentName
-        .toLowerCase()
-        .includes(search.toLowerCase()) ||
-      record.studentId
-        .toLowerCase()
-        .includes(search.toLowerCase());
+      record.studentName.toLowerCase().includes(searchText) ||
+      record.studentId.toLowerCase().includes(searchText);
 
     const matchesCourse =
-      course === "All" ||
-      record.course === course;
+      courseFilter === "All" || record.course === courseFilter;
 
     return matchesSearch && matchesCourse;
   });
 
-  const openAddForm = () => {
+  function openAddForm() {
     setEditingRecord(null);
+    setError("");
 
     setNewRecord({
-      id: "",
-      studentId: "",
-      studentName: "",
-      course: "Database Management System",
-      marks: "",
-      totalMarks: 100
+      ...emptyRecord,
+      course: courses[0]?.name || ""
     });
 
     setShowForm(true);
-  };
+  }
 
-  const closeForm = () => {
+  function closeForm() {
     setShowForm(false);
     setEditingRecord(null);
-
     setNewRecord({
-      id: "",
-      studentId: "",
-      studentName: "",
-      course: "Database Management System",
-      marks: "",
-      totalMarks: 100
+      ...emptyRecord,
+      course: courses[0]?.name || ""
     });
-  };
+  }
 
-  const handleAddRecord = () => {
+  function handleCourseChange(courseName) {
+    setNewRecord((previous) => ({
+      ...previous,
+      course: courseName,
+      studentId: "",
+      studentName: ""
+    }));
+  }
 
+  function handleStudentChange(studentId) {
+    const student = studentOptions.find(
+      (item) => item.studentId === studentId
+    );
+
+    setNewRecord((previous) => ({
+      ...previous,
+      studentId: student?.studentId || "",
+      studentName: student?.name || student?.studentName || ""
+    }));
+  }
+
+  async function handleAddRecord() {
     if (
-      !newRecord.id ||
       !newRecord.studentId ||
       !newRecord.studentName ||
-      newRecord.marks === ""
+      !newRecord.course ||
+      newRecord.marks === "" ||
+      newRecord.totalMarks === ""
     ) {
-      alert("Please fill all required fields");
+      setError("Please fill all required fields.");
       return;
     }
+
+    const marks = Number(newRecord.marks);
+    const totalMarks = Number(newRecord.totalMarks);
 
     if (
-      Number(newRecord.marks) < 0 ||
-      Number(newRecord.marks) > Number(newRecord.totalMarks)
+      !Number.isFinite(marks) ||
+      !Number.isFinite(totalMarks) ||
+      totalMarks <= 0 ||
+      marks < 0 ||
+      marks > totalMarks
     ) {
-      alert("Marks must be between 0 and total marks");
+      setError("Marks must be between 0 and total marks.");
       return;
     }
 
-    setRecords([
-      ...records,
-      {
-        ...newRecord,
-        marks: Number(newRecord.marks),
-        totalMarks: Number(newRecord.totalMarks)
-      }
-    ]);
+    const course = courses.find(
+      (item) => item.name === newRecord.course
+    );
 
-    closeForm();
-  };
+    if (!course) {
+      setError("Please select a valid course.");
+      return;
+    }
 
-  const handleEdit = (record) => {
+    setSaving(true);
+    setError("");
 
+    try {
+      await request("/performance", {
+        method: "POST",
+        body: JSON.stringify({
+          studentId: newRecord.studentId,
+          studentName: newRecord.studentName,
+          course: newRecord.course,
+          semester: course.semester,
+          marks,
+          totalMarks
+        })
+      });
+
+      closeForm();
+      await loadData();
+    } catch (err) {
+      setError(err.message || "Failed to add marks.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function handleEdit(record) {
     setEditingRecord(record);
+    setError("");
 
     setNewRecord({
-      id: record.id,
       studentId: record.studentId,
       studentName: record.studentName,
       course: record.course,
-      marks: record.marks,
-      totalMarks: record.totalMarks
+      marks: String(record.marks),
+      totalMarks: String(record.totalMarks)
     });
 
     setShowForm(true);
-  };
+  }
 
-  const handleUpdateRecord = () => {
-
+  async function handleUpdateRecord() {
     if (
-      !newRecord.id ||
+      !editingRecord?._id ||
       !newRecord.studentId ||
       !newRecord.studentName ||
-      newRecord.marks === ""
+      !newRecord.course ||
+      newRecord.marks === "" ||
+      newRecord.totalMarks === ""
     ) {
-      alert("Please fill all required fields");
+      setError("Please fill all required fields.");
       return;
     }
+
+    const marks = Number(newRecord.marks);
+    const totalMarks = Number(newRecord.totalMarks);
 
     if (
-      Number(newRecord.marks) < 0 ||
-      Number(newRecord.marks) > Number(newRecord.totalMarks)
+      !Number.isFinite(marks) ||
+      !Number.isFinite(totalMarks) ||
+      totalMarks <= 0 ||
+      marks < 0 ||
+      marks > totalMarks
     ) {
-      alert("Marks must be between 0 and total marks");
+      setError("Marks must be between 0 and total marks.");
       return;
     }
 
-    setRecords(
-      records.map((record) =>
-        record.id === editingRecord.id
-          ? {
-              ...newRecord,
-              marks: Number(newRecord.marks),
-              totalMarks: Number(newRecord.totalMarks)
-            }
-          : record
-      )
+    const course = courses.find(
+      (item) => item.name === newRecord.course
     );
 
-    closeForm();
-  };
+    if (!course) {
+      setError("Please select a valid course.");
+      return;
+    }
 
-  const handleDelete = (id) => {
+    setSaving(true);
+    setError("");
 
-    setRecords(
-      records.filter((record) => record.id !== id)
-    );
-  };
+    try {
+      await request(`/performance/${editingRecord._id}`, {
+        method: "PUT",
+        body: JSON.stringify({
+          studentId: newRecord.studentId,
+          studentName: newRecord.studentName,
+          course: newRecord.course,
+          semester: course.semester,
+          marks,
+          totalMarks
+        })
+      });
 
-  const handleView = (record) => {
-    setViewRecord(record);
-  };
+      closeForm();
+      await loadData();
+    } catch (err) {
+      setError(err.message || "Failed to update marks.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleDelete(record) {
+    if (!record._id) {
+      setError("This record has no database ID. Refresh and try again.");
+      return;
+    }
+
+    if (!window.confirm(`Delete marks for ${record.studentName}?`)) {
+      return;
+    }
+
+    setError("");
+
+    try {
+      await request(`/performance/${record._id}`, {
+        method: "DELETE"
+      });
+
+      setRecords((previous) =>
+        previous.filter((item) => item._id !== record._id)
+      );
+
+      if (viewRecord?._id === record._id) {
+        setViewRecord(null);
+      }
+    } catch (err) {
+      setError(err.message || "Failed to delete marks.");
+    }
+  }
 
   return (
     <Layout role="teacher">
-
       <div className="students-page">
-
-        {/* HEADER */}
-
         <div className="page-header">
-
           <div>
             <h1>Performance</h1>
-
-            <p>
-              Manage marks and academic performance of your students.
-            </p>
+            <p>Manage marks and academic performance of your students.</p>
           </div>
 
           <button
             className="add-btn"
             onClick={openAddForm}
+            disabled={courses.length === 0}
           >
             <Plus size={18} />
             Add Marks
           </button>
-
         </div>
 
-
-        {/* ADD / EDIT FORM */}
+        {error && (
+          <div className="error-message" role="alert">
+            {error}
+            <button
+              type="button"
+              onClick={() => setError("")}
+              aria-label="Dismiss error"
+            >
+              ×
+            </button>
+          </div>
+        )}
 
         {showForm && (
-
           <div className="add-student-form">
-
             <h2>
-              {editingRecord
-                ? "Edit Performance"
-                : "Add Performance"}
+              {editingRecord ? "Edit Performance" : "Add Performance"}
             </h2>
 
-            <input
-              type="text"
-              placeholder="Performance ID"
-              value={newRecord.id}
-              onChange={(e) =>
-                setNewRecord({
-                  ...newRecord,
-                  id: e.target.value
-                })
-              }
-            />
-
-            <input
-              type="text"
-              placeholder="Student ID"
-              value={newRecord.studentId}
-              onChange={(e) =>
-                setNewRecord({
-                  ...newRecord,
-                  studentId: e.target.value
-                })
-              }
-            />
-
-            <input
-              type="text"
-              placeholder="Student Name"
-              value={newRecord.studentName}
-              onChange={(e) =>
-                setNewRecord({
-                  ...newRecord,
-                  studentName: e.target.value
-                })
-              }
-            />
-
+            <label>Course</label>
             <select
               value={newRecord.course}
-              onChange={(e) =>
-                setNewRecord({
-                  ...newRecord,
-                  course: e.target.value
-                })
-              }
+              onChange={(e) => handleCourseChange(e.target.value)}
+              disabled={saving}
             >
-              <option>Database Management System</option>
-              <option>Web Technologies</option>
-              <option>Data Structures</option>
-              <option>Computer Networks</option>
-              <option>Software Engineering</option>
+              {courses.map((item) => (
+                <option key={item._id || item.courseId} value={item.name}>
+                  {item.name}
+                </option>
+              ))}
             </select>
 
+            <label>Student</label>
+            <select
+              value={newRecord.studentId}
+              onChange={(e) => handleStudentChange(e.target.value)}
+              disabled={saving || studentOptions.length === 0}
+            >
+              <option value="">Select student</option>
+              {studentOptions.map((student) => (
+                <option
+                  key={student.studentId}
+                  value={student.studentId}
+                >
+                  {student.name || student.studentName} ({student.studentId})
+                </option>
+              ))}
+            </select>
+
+            {studentOptions.length === 0 && (
+              <p>No students match this course's department and semester.</p>
+            )}
+
+            <label>Marks Obtained</label>
             <input
               type="number"
               placeholder="Marks Obtained"
               min="0"
+              max={newRecord.totalMarks || undefined}
               value={newRecord.marks}
               onChange={(e) =>
                 setNewRecord({
@@ -326,8 +537,10 @@ function TeacherPerformance() {
                   marks: e.target.value
                 })
               }
+              disabled={saving}
             />
 
+            <label>Total Marks</label>
             <input
               type="number"
               placeholder="Total Marks"
@@ -339,34 +552,30 @@ function TeacherPerformance() {
                   totalMarks: e.target.value
                 })
               }
+              disabled={saving}
             />
 
             <div className="form-buttons">
-
-              <button onClick={closeForm}>
+              <button onClick={closeForm} disabled={saving}>
                 Cancel
               </button>
 
               <button
                 className="add-btn"
                 onClick={
-                  editingRecord
-                    ? handleUpdateRecord
-                    : handleAddRecord
+                  editingRecord ? handleUpdateRecord : handleAddRecord
                 }
+                disabled={saving || studentOptions.length === 0}
               >
-                {editingRecord
-                  ? "Save Changes"
-                  : "Add Marks"}
+                {saving
+                  ? "Saving..."
+                  : editingRecord
+                    ? "Save Changes"
+                    : "Add Marks"}
               </button>
-
             </div>
-
           </div>
         )}
-
-
-        {/* VIEW POPUP */}
 
         {viewRecord && (
           <PerformanceDetails
@@ -377,50 +586,33 @@ function TeacherPerformance() {
           />
         )}
 
-        {/* FILTERS */}
-
         <div className="filters">
-
           <div className="search-box">
-
             <Search size={18} />
-
             <input
               type="text"
               placeholder="Search student or ID..."
               value={search}
-              onChange={(e) =>
-                setSearch(e.target.value)
-              }
+              onChange={(e) => setSearch(e.target.value)}
             />
-
           </div>
 
           <select
-            value={course}
-            onChange={(e) =>
-              setCourse(e.target.value)
-            }
+            value={courseFilter}
+            onChange={(e) => setCourseFilter(e.target.value)}
           >
-            <option>All</option>
-            <option>Database Management System</option>
-            <option>Web Technologies</option>
-            <option>Data Structures</option>
-            <option>Computer Networks</option>
-            <option>Software Engineering</option>
+            <option value="All">All Courses</option>
+            {courses.map((item) => (
+              <option key={item._id || item.courseId} value={item.name}>
+                {item.name}
+              </option>
+            ))}
           </select>
-
         </div>
 
-
-        {/* TABLE */}
-
         <div className="table-container">
-
           <table>
-
             <thead>
-
               <tr>
                 <th>Student</th>
                 <th>Course</th>
@@ -429,128 +621,91 @@ function TeacherPerformance() {
                 <th>Grade</th>
                 <th>Actions</th>
               </tr>
-
             </thead>
 
             <tbody>
+              {!loading &&
+                filteredRecords.map((record) => {
+                  const percentage = getPercentage(
+                    record.marks,
+                    record.totalMarks
+                  );
 
-              {filteredRecords.map((record) => {
+                  const grade = getGrade(percentage);
 
-                const percentage = getPercentage(
-                  record.marks,
-                  record.totalMarks
-                );
+                  return (
+                    <tr key={record._id || record.performanceId}>
+                      <td>
+                        <strong>{record.studentName}</strong>
+                        <br />
+                        <span>{record.studentId}</span>
+                      </td>
 
-                const grade = getGrade(percentage);
+                      <td>{record.course}</td>
+                      <td>
+                        {record.marks} / {record.totalMarks}
+                      </td>
+                      <td>{percentage}%</td>
 
-                return (
-                  <tr key={record.id}>
-
-                    <td>
-
-                      <strong>
-                        {record.studentName}
-                      </strong>
-
-                      <br />
-
-                      <span>
-                        {record.studentId}
-                      </span>
-
-                    </td>
-
-                    <td>
-                      {record.course}
-                    </td>
-
-                    <td>
-                      {record.marks} / {record.totalMarks}
-                    </td>
-
-                    <td>
-                      {percentage}%
-                    </td>
-
-                    <td>
-
-                      <span
-                        className={
-                          percentage >= 50
-                            ? "status active-status"
-                            : "status inactive-status"
-                        }
-                      >
-                        {grade}
-                      </span>
-
-                    </td>
-
-                    <td>
-
-                      <div className="action-buttons">
-
-                        <button
-                          title="View"
-                          onClick={() =>
-                            handleView(record)
+                      <td>
+                        <span
+                          className={
+                            percentage >= 50
+                              ? "status active-status"
+                              : "status inactive-status"
                           }
                         >
-                          <Eye size={16} />
-                        </button>
+                          {grade}
+                        </span>
+                      </td>
 
-                        <button
-                          title="Edit"
-                          onClick={() =>
-                            handleEdit(record)
-                          }
-                        >
-                          <Pencil size={16} />
-                        </button>
+                      <td>
+                        <div className="action-buttons">
+                          <button
+                            title="View"
+                            onClick={() => setViewRecord(record)}
+                          >
+                            <Eye size={16} />
+                          </button>
 
-                        <button
-                          title="Delete"
-                          onClick={() =>
-                            handleDelete(record.id)
-                          }
-                        >
-                          <Trash2 size={16} />
-                        </button>
+                          <button
+                            title="Edit"
+                            onClick={() => handleEdit(record)}
+                          >
+                            <Pencil size={16} />
+                          </button>
 
-                      </div>
-
-                    </td>
-
-                  </tr>
-                );
-              })}
-
+                          <button
+                            title="Delete"
+                            onClick={() => handleDelete(record)}
+                          >
+                            <Trash2 size={16} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
             </tbody>
-
           </table>
 
-          {filteredRecords.length === 0 && (
+          {loading && (
+            <div className="no-results">Loading performance records...</div>
+          )}
+
+          {!loading && filteredRecords.length === 0 && (
             <div className="no-results">
               No performance records found.
             </div>
           )}
-
         </div>
-
-
-        {/* FOOTER */}
 
         <div className="table-footer">
-
           <span>
-            Showing {filteredRecords.length} of{" "}
-            {records.length} records
+            Showing {filteredRecords.length} of {records.length} records
           </span>
-
         </div>
-
       </div>
-
     </Layout>
   );
 }

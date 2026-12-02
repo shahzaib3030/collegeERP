@@ -1,23 +1,64 @@
+
 const express = require("express");
 const router = express.Router();
-const Course = require("../models/Course");
 
-// GET: Fetch all courses
+const Course = require("../models/Course");
+const Teacher = require("../models/Teacher");
+const { requireRole } = require("../middleware/auth");
+
+// GET: Fetch courses
 router.get("/", async (req, res) => {
   try {
-    const courses = await Course.find().sort({ createdAt: 1 });
+    // Admin can see every course, including inactive courses.
+    if (req.user.role === "admin") {
+      const courses = await Course.find().sort({ createdAt: 1 });
+      return res.status(200).json(courses);
+    }
 
-    res.status(200).json(courses);
+    // Teachers only see active courses assigned to their account.
+    if (req.user.role === "teacher") {
+      const teacher = await Teacher.findOne({ user: req.user.id });
+
+      if (!teacher) {
+        return res.status(200).json([]);
+      }
+
+      const normalize = (value) =>
+        String(value || "").trim().toLowerCase();
+
+      const courses = await Course.find({ status: "Active" }).sort({
+        createdAt: 1,
+      });
+
+      const assignedCourses = courses.filter((course) => {
+        const assignedTeacher = normalize(course.teacher);
+
+        return (
+          assignedTeacher === normalize(teacher.name) ||
+          assignedTeacher === normalize(teacher.teacherId)
+        );
+      });
+
+      return res.status(200).json(assignedCourses);
+    }
+
+    // Students can view active courses.
+    const courses = await Course.find({ status: "Active" }).sort({
+      createdAt: 1,
+    });
+
+    return res.status(200).json(courses);
   } catch (error) {
-    res.status(500).json({
+    console.error("Fetch courses error:", error.message);
+
+    return res.status(500).json({
       message: "Failed to fetch courses",
-      error: error.message,
     });
   }
 });
 
-// POST: Add a new course
-router.post("/", async (req, res) => {
+// POST: Add a course (Admin only)
+router.post("/", requireRole("admin"), async (req, res) => {
   try {
     const {
       id,
@@ -40,43 +81,29 @@ router.post("/", async (req, res) => {
       status,
     });
 
-    res.status(201).json({
+    return res.status(201).json({
       message: "Course created successfully",
       course,
     });
   } catch (error) {
-    res.status(400).json({
+    return res.status(400).json({
       message: "Failed to create course",
       error: error.message,
     });
   }
 });
 
-// PUT: Update a course
-router.put("/:id", async (req, res) => {
+// PUT: Update a course (Admin only)
+router.put("/:id", requireRole("admin"), async (req, res) => {
   try {
-    const {
-      id,
-      courseId,
-      name,
-      department,
-      semester,
-      teacher,
-      credits,
-      status,
-    } = req.body;
+    const { id, courseId, ...fields } = req.body;
 
-    const updateData = {
-      courseId: courseId || id,
-      name,
-      department,
-      semester,
-      teacher,
-      credits,
-      status,
-    };
+    const updateData = { ...fields };
 
-    // Ignore fields not supplied in the request
+    if (courseId !== undefined || id !== undefined) {
+      updateData.courseId = courseId || id;
+    }
+
     Object.keys(updateData).forEach((key) => {
       if (updateData[key] === undefined) {
         delete updateData[key];
@@ -95,20 +122,20 @@ router.put("/:id", async (req, res) => {
       });
     }
 
-    res.status(200).json({
+    return res.status(200).json({
       message: "Course updated successfully",
       course,
     });
   } catch (error) {
-    res.status(400).json({
+    return res.status(400).json({
       message: "Failed to update course",
       error: error.message,
     });
   }
 });
 
-// DELETE: Remove a course
-router.delete("/:id", async (req, res) => {
+// DELETE: Remove a course (Admin only)
+router.delete("/:id", requireRole("admin"), async (req, res) => {
   try {
     const course = await Course.findOneAndDelete({
       courseId: req.params.id,
@@ -120,17 +147,15 @@ router.delete("/:id", async (req, res) => {
       });
     }
 
-    res.status(200).json({
+    return res.status(200).json({
       message: "Course deleted successfully",
       course,
     });
   } catch (error) {
-    res.status(500).json({
+    return res.status(500).json({
       message: "Failed to delete course",
-      error: error.message,
     });
   }
 });
 
 module.exports = router;
-

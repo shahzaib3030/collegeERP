@@ -5,7 +5,6 @@ const departmentSchema = new mongoose.Schema(
   {
     departmentId: {
       type: String,
-      required: true,
       unique: true,
       trim: true,
     },
@@ -14,14 +13,6 @@ const departmentSchema = new mongoose.Schema(
       type: String,
       required: true,
       trim: true,
-    },
-
-    code: {
-      type: String,
-      required: true,
-      unique: true,
-      trim: true,
-      uppercase: true,
     },
 
     head: {
@@ -53,5 +44,33 @@ const departmentSchema = new mongoose.Schema(
   }
 );
 
-module.exports = mongoose.model("Department", departmentSchema);
+// Generate a department ID automatically when creating a department
 
+departmentSchema.pre("validate", async function () {
+  if (!this.isNew || this.departmentId) {
+    return;
+  }
+
+  const Department = this.constructor;
+
+  // Start from 100 and find the next unused DEP number
+  let nextNumber = 101;
+  let departmentIdExists = true;
+
+  while (departmentIdExists) {
+    const candidateId = `DEP${nextNumber}`;
+
+    const existingDepartment = await Department.findOne({
+      departmentId: candidateId,
+    }).select("_id");
+
+    if (!existingDepartment) {
+      departmentIdExists = false;
+    } else {
+      nextNumber++;
+    }
+  }
+
+  this.departmentId = `DEP${nextNumber}`;
+});
+module.exports = mongoose.model("Department", departmentSchema);

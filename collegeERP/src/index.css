@@ -283,14 +283,27 @@ body {
 }
 
 
-/* Dashboard Grid */
 
+
+/* Dashboard grid */
 .dashboard-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 20px;
   margin-bottom: 20px;
+  align-items: start;
 }
+/* Let a single panel fill its grid row */
+.dashboard-grid > .dashboard-panel:only-child {
+  grid-column: 1 / -1;
+}
+
+.dashboard-grid > .dashboard-panel {
+  min-width: 0;
+  height: auto;
+  align-self: start;
+}
+
 
 .dashboard-panel {
   background: white;
@@ -933,4 +946,170 @@ td strong {
   .students-page .dashboard-cards {
     grid-template-columns: 1fr;
   }
+}
+
+/* Recent Activity scrollable container */
+.activity-list {
+  max-height: 280px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-right: 8px;
+  scrollbar-width: thin;
+  scrollbar-color: #d6a46a #f5f5f5;
+}
+
+/* Chrome, Edge and other WebKit browsers */
+.activity-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.activity-list::-webkit-scrollbar-thumb {
+  background: #d6a46a;
+  border-radius: 10px;
+}
+
+.activity-list::-webkit-scrollbar-track {
+  background: #f5f5f5;
+}
+
+
+
+
+/* ===== Quick Actions Styling ===== */
+
+.dashboard .quick-actions {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+  width: 100%;
+  margin-top: 20px;
+}
+
+.dashboard .quick-actions button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+
+  width: 100%;
+  min-height: 130px;
+  padding: 20px;
+
+  background-color: #ffffff;
+  color: #374151;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+  transition: background-color 0.2s ease,
+              border-color 0.2s ease,
+              transform 0.2s ease,
+              box-shadow 0.2s ease;
+}
+
+.dashboard .quick-actions button svg {
+  width: 25px;
+  height: 25px;
+  color: #ea8a35;
+  flex-shrink: 0;
+}
+
+.dashboard .quick-actions button:hover {
+  background-color: #fff7ed;
+  border-color: #ea8a35;
+  transform: translateY(-3px);
+  box-shadow: 0 6px 16px rgba(234, 138, 53, 0.12);
+}
+
+.dashboard .quick-actions button:focus-visible {
+  outline: 2px solid #ea8a35;
+  outline-offset: 3px;
+}
+
+@media (max-width: 900px) {
+  .dashboard .quick-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 480px) {
+  .dashboard .quick-actions {
+    grid-template-columns: 1fr;
+  }
+
+  .dashboard .quick-actions button {
+    flex-direction: row;
+    justify-content: flex-start;
+    min-height: 80px;
+  }
+}
+
+/* Mobile layout fix */
+@media (max-width: 600px) {
+  .sidebar {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .content {
+    min-width: 0;
+    width: 100%;
+    max-width: 100%;
+    padding: 16px;
+    box-sizing: border-box;
+  }
+
+  .dashboard,
+  .dashboard-header,
+  .dashboard-grid {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .stats {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dashboard-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+
+/* Mobile sidebar adjustment */
+@media (max-width: 600px) {
+  .sidebar {
+    width: 150px;
+    min-width: 150px;
+    padding: 16px 8px;
+    box-sizing: border-box;
+  }
+
+  .logo {
+    gap: 6px;
+    padding: 5px 4px 24px;
+    font-size: 16px;
+  }
+
+  .sidebar a {
+    gap: 7px;
+    padding: 10px 6px;
+    font-size: 12px;
+  }
+}
+
+/* Keep main content using available space */
+.main-area {
+  flex: 1;
+  min-width: 0;
+}
+
+.content {
+  width: 100%;
+  box-sizing: border-box;
 }

@@ -1,13 +1,7 @@
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import Layout from "../../components/Layout";
-import {
-  Search,
-  Plus,
-  Eye,
-  Pencil,
-  Trash2
-} from "lucide-react";
+import { Search, Plus, Eye, Pencil, Trash2 } from "lucide-react";
 
 const API_URL = "http://localhost:5000/api/courses";
 
@@ -18,49 +12,70 @@ const emptyCourse = {
   semester: "1st",
   teacher: "",
   credits: 4,
-  status: "Active"
+  status: "Active",
 };
+
+const getHeaders = (json = false) => ({
+  ...(json ? { "Content-Type": "application/json" } : {}),
+  Authorization: `Bearer ${sessionStorage.getItem("token")}`,
+});
+
+const normalizeCourse = (course) => ({
+  ...course,
+  id: String(course.courseId ?? course.id ?? course._id ?? ""),
+  name: course.name ?? "",
+  department: course.department ?? "Computer Science",
+  semester: course.semester ?? "1st",
+  teacher: course.teacher ?? "",
+  credits: Number(course.credits ?? 4),
+  status: course.status ?? "Active",
+});
 
 function Courses() {
   const [search, setSearch] = useState("");
   const [department, setDepartment] = useState("All");
   const [semester, setSemester] = useState("All");
-
   const [showForm, setShowForm] = useState(false);
   const [editingCourse, setEditingCourse] = useState(null);
   const [viewCourse, setViewCourse] = useState(null);
-
   const [newCourse, setNewCourse] = useState({ ...emptyCourse });
   const [courses, setCourses] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [apiError, setApiError] = useState("");
 
-  // LOAD COURSES FROM MONGODB
-  const fetchCourses = async () => {
+  // LOAD COURSES
+  const fetchCourses = useCallback(async () => {
     try {
-      const response = await fetch(API_URL);
+      setLoading(true);
+      setApiError("");
+
+      const response = await fetch(API_URL, {
+        headers: getHeaders(),
+      });
       const data = await response.json();
 
       if (!response.ok) {
         throw new Error(data.message || "Failed to load courses");
       }
 
-      setCourses(
-        data.map((course) => ({
-          ...course,
-          id: course.courseId || course.id
-        }))
-      );
+      const courseList = Array.isArray(data)
+        ? data
+        : Array.isArray(data.courses)
+          ? data.courses
+          : [];
+
+      setCourses(courseList.map(normalizeCourse));
     } catch (error) {
       console.error("Error loading courses:", error);
-      alert("Could not load courses. Please check your backend.");
+      setApiError(error.message || "Could not connect to the courses API");
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchCourses();
-  }, []);
+  }, [fetchCourses]);
 
   // RESET FORM
   const resetForm = () => {
@@ -69,32 +84,64 @@ function Courses() {
     setShowForm(false);
   };
 
-  // ADD COURSE TO MONGODB
+  // OPEN ADD FORM
+  const openAddForm = () => {
+    setEditingCourse(null);
+    setNewCourse({ ...emptyCourse });
+    setShowForm(true);
+  };
+
+  // ADD COURSE
+ 
+  // ADD COURSE
   const handleAddCourse = async () => {
-    if (!newCourse.id.trim() || !newCourse.name.trim() || !newCourse.teacher.trim()) {
+    const courseId = newCourse.id.trim();
+    const courseName = newCourse.name.trim();
+    const teacherName = newCourse.teacher.trim();
+
+    if (!courseId || !courseName || !teacherName) {
       alert("Please fill all required fields");
+      return;
+    }
+
+    // Check existing course IDs before sending the request
+    const duplicateCourse = courses.some(
+      (course) => course.id.trim().toLowerCase() === courseId.toLowerCase()
+    );
+
+    if (duplicateCourse) {
+      alert(`Course ID "${courseId}" already exists. Please use a different ID.`);
       return;
     }
 
     try {
       const response = await fetch(API_URL, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
+        headers: getHeaders(true),
         body: JSON.stringify({
           ...newCourse,
-          id: newCourse.id.trim(),
-          name: newCourse.name.trim(),
-          teacher: newCourse.teacher.trim(),
-          credits: Number(newCourse.credits)
-        })
+          id: courseId,
+          name: courseName,
+          teacher: teacherName,
+          credits: Number(newCourse.credits),
+        }),
       });
 
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.message || data.error || "Failed to add course");
+        const errorMessage = data.error || data.message || "";
+
+        if (
+          response.status === 400 &&
+          /duplicate key|E11000|courseId/i.test(errorMessage)
+        ) {
+          throw new Error(
+            `Course ID "${courseId}" already exists. Please use a different ID.`
+          );
+        }
+
+        throw new Error(data.message || "Failed to add course");
       }
 
       await fetchCourses();
@@ -106,16 +153,19 @@ function Courses() {
     }
   };
 
-  // DELETE COURSE FROM MONGODB
-  const handleDelete = async (id) => {
-    if (!window.confirm(`Are you sure you want to delete course ${id}?`)) {
+  // DELETE COURSE
+  const handleDelete = async (course) => {
+    if (!window.confirm(`Are you sure you want to delete course ${course.id}?`)) {
       return;
     }
 
     try {
       const response = await fetch(
-        `${API_URL}/${encodeURIComponent(id)}`,
-        { method: "DELETE" }
+        `${API_URL}/${encodeURIComponent(course.id)}`,
+        {
+          method: "DELETE",
+          headers: getHeaders(),
+        }
       );
 
       const data = await response.json();
@@ -124,11 +174,11 @@ function Courses() {
         throw new Error(data.message || data.error || "Failed to delete course");
       }
 
-      setCourses((previousCourses) =>
-        previousCourses.filter((course) => course.id !== id)
+      setCourses((previous) =>
+        previous.filter((item) => item.id !== course.id)
       );
 
-      if (viewCourse?.id === id) {
+      if (viewCourse?.id === course.id) {
         setViewCourse(null);
       }
 
@@ -142,7 +192,6 @@ function Courses() {
   // OPEN EDIT FORM
   const handleEdit = (course) => {
     setEditingCourse(course);
-
     setNewCourse({
       id: course.id,
       name: course.name,
@@ -150,15 +199,18 @@ function Courses() {
       semester: course.semester,
       teacher: course.teacher,
       credits: course.credits,
-      status: course.status
+      status: course.status,
     });
-
     setShowForm(true);
   };
 
-  // UPDATE COURSE IN MONGODB
+  // UPDATE COURSE
   const handleUpdateCourse = async () => {
-    if (!newCourse.id.trim() || !newCourse.name.trim() || !newCourse.teacher.trim()) {
+    if (
+      !newCourse.id.trim() ||
+      !newCourse.name.trim() ||
+      !newCourse.teacher.trim()
+    ) {
       alert("Please fill all required fields");
       return;
     }
@@ -168,16 +220,14 @@ function Courses() {
         `${API_URL}/${encodeURIComponent(editingCourse.id)}`,
         {
           method: "PUT",
-          headers: {
-            "Content-Type": "application/json"
-          },
+          headers: getHeaders(true),
           body: JSON.stringify({
             ...newCourse,
             id: newCourse.id.trim(),
             name: newCourse.name.trim(),
             teacher: newCourse.teacher.trim(),
-            credits: Number(newCourse.credits)
-          })
+            credits: Number(newCourse.credits),
+          }),
         }
       );
 
@@ -196,23 +246,13 @@ function Courses() {
     }
   };
 
-  // OPEN ADD FORM
-  const openAddForm = () => {
-    setEditingCourse(null);
-    setNewCourse({ ...emptyCourse });
-    setShowForm(true);
-  };
-
-  // VIEW COURSE
-  const handleView = (course) => {
-    setViewCourse(course);
-  };
-
   // SEARCH AND FILTER
   const filteredCourses = courses.filter((course) => {
+    const query = search.toLowerCase();
+
     const matchesSearch =
-      course.name.toLowerCase().includes(search.toLowerCase()) ||
-      course.id.toLowerCase().includes(search.toLowerCase());
+      course.name.toLowerCase().includes(query) ||
+      course.id.toLowerCase().includes(query);
 
     const matchesDepartment =
       department === "All" || course.department === department;
@@ -226,7 +266,6 @@ function Courses() {
   return (
     <Layout role="admin">
       <div className="students-page">
-
         {/* HEADER */}
         <div className="page-header">
           <div>
@@ -239,6 +278,14 @@ function Courses() {
             Add Course
           </button>
         </div>
+
+        {/* ERROR MESSAGE */}
+        {apiError && (
+          <div className="no-results">
+            {apiError}
+            <button onClick={fetchCourses}>Retry</button>
+          </div>
+        )}
 
         {/* ADD / EDIT FORM */}
         {showForm && (
@@ -320,10 +367,11 @@ function Courses() {
 
             <div className="form-buttons">
               <button onClick={resetForm}>Cancel</button>
-
               <button
                 className="add-btn"
-                onClick={editingCourse ? handleUpdateCourse : handleAddCourse}
+                onClick={
+                  editingCourse ? handleUpdateCourse : handleAddCourse
+                }
               >
                 {editingCourse ? "Save Changes" : "Add Course"}
               </button>
@@ -336,15 +384,12 @@ function Courses() {
           <div
             style={{
               position: "fixed",
-              top: 0,
-              left: 0,
-              right: 0,
-              bottom: 0,
+              inset: 0,
               background: "rgba(0, 0, 0, 0.55)",
               display: "flex",
               justifyContent: "center",
               alignItems: "center",
-              zIndex: 9999
+              zIndex: 9999,
             }}
           >
             <div
@@ -354,7 +399,7 @@ function Courses() {
                 background: "white",
                 borderRadius: "12px",
                 padding: "25px",
-                boxShadow: "0 10px 30px rgba(0,0,0,0.25)"
+                boxShadow: "0 10px 30px rgba(0,0,0,0.25)",
               }}
             >
               <div
@@ -362,18 +407,17 @@ function Courses() {
                   display: "flex",
                   justifyContent: "space-between",
                   alignItems: "center",
-                  marginBottom: "20px"
+                  marginBottom: "20px",
                 }}
               >
                 <h2 style={{ margin: 0 }}>Course Details</h2>
-
                 <button
                   onClick={() => setViewCourse(null)}
                   style={{
                     border: "none",
                     background: "transparent",
                     fontSize: "28px",
-                    cursor: "pointer"
+                    cursor: "pointer",
                   }}
                 >
                   ×
@@ -391,7 +435,7 @@ function Courses() {
                   justifyContent: "center",
                   fontSize: "22px",
                   fontWeight: "bold",
-                  margin: "0 auto 15px"
+                  margin: "0 auto 15px",
                 }}
               >
                 {viewCourse.id.slice(-3)}
@@ -410,7 +454,7 @@ function Courses() {
                   marginTop: "20px",
                   display: "flex",
                   flexDirection: "column",
-                  gap: "12px"
+                  gap: "12px",
                 }}
               >
                 <div><strong>Department:</strong> {viewCourse.department}</div>
@@ -430,7 +474,7 @@ function Courses() {
                   borderRadius: "6px",
                   cursor: "pointer",
                   background: "#333",
-                  color: "white"
+                  color: "white",
                 }}
               >
                 Close
@@ -474,7 +518,7 @@ function Courses() {
           </select>
         </div>
 
-        {/* TABLE */}
+        {/* COURSES TABLE */}
         <div className="table-container">
           <table>
             <thead>
@@ -491,51 +535,58 @@ function Courses() {
             </thead>
 
             <tbody>
-              {!loading && filteredCourses.map((course) => (
-                <tr key={course.id}>
-                  <td><strong>{course.id}</strong></td>
-                  <td><strong>{course.name}</strong></td>
-                  <td>{course.department}</td>
-                  <td>{course.semester}</td>
-                  <td>{course.teacher}</td>
-                  <td>{course.credits}</td>
-                  <td>
-                    <span
-                      className={
-                        course.status === "Active"
-                          ? "status active-status"
-                          : "status inactive-status"
-                      }
-                    >
-                      {course.status}
-                    </span>
-                  </td>
-                  <td>
-                    <div className="action-buttons">
-                      <button title="View" onClick={() => handleView(course)}>
-                        <Eye size={16} />
-                      </button>
-
-                      <button title="Edit" onClick={() => handleEdit(course)}>
-                        <Pencil size={16} />
-                      </button>
-
-                      <button
-                        title="Delete"
-                        onClick={() => handleDelete(course.id)}
+              {!loading &&
+                filteredCourses.map((course) => (
+                  <tr key={course.id}>
+                    <td><strong>{course.id}</strong></td>
+                    <td><strong>{course.name}</strong></td>
+                    <td>{course.department}</td>
+                    <td>{course.semester}</td>
+                    <td>{course.teacher}</td>
+                    <td>{course.credits}</td>
+                    <td>
+                      <span
+                        className={
+                          course.status === "Active"
+                            ? "status active-status"
+                            : "status inactive-status"
+                        }
                       >
-                        <Trash2 size={16} />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
+                        {course.status}
+                      </span>
+                    </td>
+                    <td>
+                      <div className="action-buttons">
+                        <button
+                          title="View"
+                          onClick={() => setViewCourse(course)}
+                        >
+                          <Eye size={16} />
+                        </button>
+
+                        <button
+                          title="Edit"
+                          onClick={() => handleEdit(course)}
+                        >
+                          <Pencil size={16} />
+                        </button>
+
+                        <button
+                          title="Delete"
+                          onClick={() => handleDelete(course)}
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
             </tbody>
           </table>
 
           {loading && <div className="no-results">Loading courses...</div>}
 
-          {!loading && filteredCourses.length === 0 && (
+          {!loading && !apiError && filteredCourses.length === 0 && (
             <div className="no-results">No courses found.</div>
           )}
         </div>
@@ -552,4 +603,3 @@ function Courses() {
 }
 
 export default Courses;
-

@@ -8,10 +8,10 @@ const departmentRoutes = require("./routes/departments");
 const courseRoutes = require("./routes/courses");
 const attendanceRoutes = require("./routes/attendance");
 const performanceRoutes = require("./routes/performance");
-
-
-
-
+const notificationRoutes = require("./routes/notification");
+const authRoutes = require("./routes/auth");
+const { authenticateToken } = require("./middleware/auth");
+const activityRoutes = require("./routes/activities");
 require("dotenv").config();
 
 const app = express();
@@ -27,16 +27,18 @@ app.use(cors({
 }));
 
 app.use(express.json());
+// Public authentication routes: login and registration
+app.use("/api/auth", authRoutes);
 
-app.use("/api/students", studentRoutes);
-app.use("/api/teachers", teacherRoutes);
-app.use("/api/departments", departmentRoutes);
-app.use("/api/courses", courseRoutes);
-app.use("/api/attendance", attendanceRoutes);
-app.use("/api/performance", performanceRoutes);
-
-
-
+// Protect data APIs with JWT authentication
+app.use("/api/students", authenticateToken, studentRoutes);
+app.use("/api/teachers", authenticateToken, teacherRoutes);
+app.use("/api/departments", authenticateToken, departmentRoutes);
+app.use("/api/courses", authenticateToken, courseRoutes);
+app.use("/api/attendance", authenticateToken, attendanceRoutes);
+app.use("/api/performance", authenticateToken, performanceRoutes);
+app.use("/api/notifications", authenticateToken, notificationRoutes);
+app.use("/api/activities", authenticateToken, activityRoutes);
 // MongoDB connection status
 let databaseConnected = false;
 

@@ -1,207 +1,258 @@
-import { useEffect, useState } from "react";
+
+import { useState, useEffect, useCallback } from "react";
 import Layout from "../../components/Layout";
-import {
-  Search,
-  Plus,
-  Eye,
-  Pencil,
-  Trash2
-} from "lucide-react";
+import { Search, Plus, Eye, Pencil, Trash2 } from "lucide-react";
+
+const API_URL = "http://localhost:5000/api/students";
+
+const emptyStudent = {
+  id: "",
+  name: "",
+  email: "",
+  department: "Computer Science",
+  semester: "1st",
+  status: "Active",
+};
+
+const getHeaders = (json = false) => ({
+  ...(json ? { "Content-Type": "application/json" } : {}),
+  Authorization: `Bearer ${sessionStorage.getItem("token")}`,
+});
+
+const formatSemester = (value) => {
+  if (typeof value === "string" && /^(1st|2nd|3rd|\d+th)$/.test(value)) {
+    return value;
+  }
+
+  const number = Number(value);
+  if (!number) return "1st";
+  if (number === 1) return "1st";
+  if (number === 2) return "2nd";
+  if (number === 3) return "3rd";
+  return `${number}th`;
+};
+
+const toApiStudent = (student) => ({
+  studentId: student.id.trim(),
+  name: student.name.trim(),
+  email: student.email.trim(),
+  department: student.department,
+  semester: Number.parseInt(student.semester, 10),
+  status: student.status,
+});
+
+const fromApiStudent = (student) => {
+  let department = student.department || "";
+
+  if (department === "CSE") department = "Computer Science";
+  if (department === "IT") department = "Information Technology";
+
+  return {
+    id: String(student.studentId ?? student.id ?? student._id ?? ""),
+    name: student.name ?? "",
+    email: student.email ?? "",
+    department,
+    semester: formatSemester(student.semester),
+    status: student.status || "Active",
+    mongoId: student._id,
+  };
+};
 
 function Students() {
-
   const [search, setSearch] = useState("");
   const [department, setDepartment] = useState("All");
   const [semester, setSemester] = useState("All");
-
   const [showForm, setShowForm] = useState(false);
   const [editingStudent, setEditingStudent] = useState(null);
   const [viewStudent, setViewStudent] = useState(null);
-
-  const [newStudent, setNewStudent] = useState({
-    id: "",
-    name: "",
-    email: "",
-    department: "Computer Science",
-    semester: "1st",
-    status: "Active"
-  },
-);
+  const [newStudent, setNewStudent] = useState({ ...emptyStudent });
   const [students, setStudents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [apiError, setApiError] = useState("");
 
-  const API_URL = "http://localhost:5000/api/students";
-
-  const formatSemester = (value) => {
-    if (typeof value === "string" && value.endsWith("th") ||
-        typeof value === "string" && (value.endsWith("st") || value.endsWith("nd") || value.endsWith("rd"))) {
-      return value;
-    }
-
-    const number = Number(value);
-    if (!number) return "1st";
-    if (number === 1) return "1st";
-    if (number === 2) return "2nd";
-    if (number === 3) return "3rd";
-    return `${number}th`;
-  };
-
-  const toApiStudent = (student) => ({
-    studentId: student.id.trim(),
-    name: student.name.trim(),
-    email: student.email.trim(),
-    department: student.department,
-    semester: Number.parseInt(student.semester, 10),
-    status: student.status
-  });
-
-  const fromApiStudent = (student) => {
-    let displayDepartment = student.department || "";
-    if (displayDepartment === "CSE") displayDepartment = "Computer Science";
-    if (displayDepartment === "IT") displayDepartment = "Information Technology";
-
-    return {
-      id: student.studentId,
-      name: student.name,
-      email: student.email || "",
-      department: displayDepartment,
-      semester: formatSemester(student.semester),
-      status: student.status || "Active",
-      mongoId: student._id
-    };
-  };
-
-  const loadStudents = async () => {
+  // LOAD STUDENTS
+  const loadStudents = useCallback(async () => {
     try {
       setLoading(true);
       setApiError("");
 
-      const response = await fetch(API_URL);
-      if (!response.ok) {
-        throw new Error("Could not load students from the backend.");
-      }
+      const response = await fetch(API_URL, {
+        headers: getHeaders(),
+      });
 
       const data = await response.json();
-      setStudents(data.map(fromApiStudent));
+
+      if (!response.ok) {
+        throw new Error(data.message || "Could not load students.");
+      }
+
+      const studentList = Array.isArray(data)
+        ? data
+        : Array.isArray(data.students)
+          ? data.students
+          : [];
+
+      setStudents(studentList.map(fromApiStudent));
     } catch (error) {
+      console.error("Error loading students:", error);
       setApiError(error.message || "Could not connect to the backend.");
     } finally {
       setLoading(false);
     }
+  }, []);
+
+  useEffect(() => {
+    loadStudents();
+  }, [loadStudents]);
+
+  // RESET AND CLOSE FORM
+  const closeForm = () => {
+    setShowForm(false);
+    setEditingStudent(null);
+    setNewStudent({ ...emptyStudent });
   };
 
-useEffect(() => {
-  loadStudents();
-}, []);
+  // OPEN ADD FORM
+  const openAddForm = () => {
+    setEditingStudent(null);
+    setNewStudent({ ...emptyStudent });
+    setShowForm(true);
+  };
 
-  const filteredStudents = students.filter((student) => {
-
-    const matchesSearch =
-      student.name.toLowerCase().includes(search.toLowerCase()) ||
-      student.id.toLowerCase().includes(search.toLowerCase());
-
-    const matchesDepartment =
-      department === "All" ||
-      student.department === department;
-
-    const matchesSemester =
-      semester === "All" ||
-      student.semester === semester;
-
-    return (
-      matchesSearch &&
-      matchesDepartment &&
-      matchesSemester
-    );
-  });
-
-
+ 
   // ADD STUDENT
   const handleAddStudent = async () => {
-    if (!newStudent.id.trim() || !newStudent.name.trim() || !newStudent.email.trim()) {
+    const studentId = newStudent.id.trim();
+    const studentName = newStudent.name.trim();
+    const studentEmail = newStudent.email.trim();
+
+    if (!studentId || !studentName || !studentEmail) {
       alert("Please fill all required fields");
+      return;
+    }
+
+    // Check if the Student ID already exists
+    const duplicateStudent = students.some(
+      (student) =>
+        student.id.trim().toLowerCase() === studentId.toLowerCase()
+    );
+
+    if (duplicateStudent) {
+      alert(
+        `Student ID "${studentId}" already exists. Please use a different ID.`
+      );
       return;
     }
 
     try {
       const response = await fetch(API_URL, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(toApiStudent(newStudent))
+        headers: getHeaders(true),
+        body: JSON.stringify({
+          ...toApiStudent(newStudent),
+          studentId,
+          name: studentName,
+          email: studentEmail,
+        }),
       });
+
       const result = await response.json();
 
       if (!response.ok) {
+        const errorMessage = result.error || result.message || "";
+
+        if (
+          response.status === 400 &&
+          /duplicate key|E11000|studentId/i.test(errorMessage)
+        ) {
+          throw new Error(
+            `Student ID "${studentId}" already exists. Please use a different ID.`
+          );
+        }
+
         throw new Error(result.message || "Failed to add student.");
       }
 
       await loadStudents();
-      setNewStudent({
-        id: "",
-        name: "",
-        email: "",
-        department: "Computer Science",
-        semester: "1st",
-        status: "Active"
-      });
-      setShowForm(false);
+      closeForm();
+      alert("Student added successfully!");
     } catch (error) {
-      alert(error.message || "Could not connect to the backend.");
+      console.error("Error adding student:", error);
+      alert(error.message || "Could not add student.");
     }
   };
 
   // DELETE STUDENT
-  const handleDelete = async (id) => {
-    if (!window.confirm(`Are you sure you want to delete ${id}?`)) return;
+  const handleDelete = async (student) => {
+    if (!window.confirm(`Are you sure you want to delete ${student.id}?`)) {
+      return;
+    }
 
     try {
-      const response = await fetch(`${API_URL}/${encodeURIComponent(id)}`, {
-        method: "DELETE"
-      });
+      const response = await fetch(
+        `${API_URL}/${encodeURIComponent(student.id)}`,
+        {
+          method: "DELETE",
+          headers: getHeaders(),
+        }
+      );
+
       const result = await response.json();
 
       if (!response.ok) {
         throw new Error(result.message || "Failed to delete student.");
       }
 
-      await loadStudents();
+      setStudents((previous) =>
+        previous.filter((item) => item.id !== student.id)
+      );
+
+      if (viewStudent?.id === student.id) {
+        setViewStudent(null);
+      }
+
+      alert("Student deleted successfully!");
     } catch (error) {
-      alert(error.message || "Could not connect to the backend.");
+      console.error("Error deleting student:", error);
+      alert(error.message || "Could not delete student.");
     }
   };
 
-  // EDIT STUDENT
+  // OPEN EDIT FORM
   const handleEdit = (student) => {
-
     setEditingStudent(student);
-
     setNewStudent({
       id: student.id,
       name: student.name,
       email: student.email,
       department: student.department,
       semester: student.semester,
-      status: student.status
+      status: student.status,
     });
-
     setShowForm(true);
   };
 
-
   // UPDATE STUDENT
   const handleUpdateStudent = async () => {
-    if (!newStudent.id.trim() || !newStudent.name.trim() || !newStudent.email.trim()) {
+    if (
+      !newStudent.id.trim() ||
+      !newStudent.name.trim() ||
+      !newStudent.email.trim()
+    ) {
       alert("Please fill all required fields");
       return;
     }
 
     try {
-      const response = await fetch(`${API_URL}/${encodeURIComponent(editingStudent.id)}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(toApiStudent(newStudent))
-      });
+      const response = await fetch(
+        `${API_URL}/${encodeURIComponent(editingStudent.id)}`,
+        {
+          method: "PUT",
+          headers: getHeaders(true),
+          body: JSON.stringify(toApiStudent(newStudent)),
+        }
+      );
+
       const result = await response.json();
 
       if (!response.ok) {
@@ -209,110 +260,64 @@ useEffect(() => {
       }
 
       await loadStudents();
-      setEditingStudent(null);
-      setNewStudent({
-        id: "",
-        name: "",
-        email: "",
-        department: "Computer Science",
-        semester: "1st",
-        status: "Active"
-      });
-      setShowForm(false);
+      closeForm();
+      alert("Student updated successfully!");
     } catch (error) {
-      alert(error.message || "Could not connect to the backend.");
+      console.error("Error updating student:", error);
+      alert(error.message || "Could not update student.");
     }
   };
 
-  // OPEN ADD FORM
-  const openAddForm = () => {
+  // SEARCH AND FILTER
+  const filteredStudents = students.filter((student) => {
+    const query = search.toLowerCase();
 
-    setEditingStudent(null);
-
-    setNewStudent({
-      id: "",
-      name: "",
-      email: "",
-      department: "Computer Science",
-      semester: "1st",
-      status: "Active"
-    });
-
-    setShowForm(true);
-  };
-
-
-  // CLOSE FORM
-  const closeForm = () => {
-
-    setShowForm(false);
-    setEditingStudent(null);
-
-    setNewStudent({
-      id: "",
-      name: "",
-      email: "",
-      department: "Computer Science",
-      semester: "1st",
-      status: "Active"
-    });
-  };
-
-
-  // VIEW STUDENT
-  const handleView = (student) => {
-    setViewStudent(student);
-  };
-
+    return (
+      (student.name.toLowerCase().includes(query) ||
+        student.id.toLowerCase().includes(query)) &&
+      (department === "All" || student.department === department) &&
+      (semester === "All" || student.semester === semester)
+    );
+  });
 
   return (
     <Layout role="admin">
-
       <div className="students-page">
-
         {/* HEADER */}
-
         <div className="page-header">
-
           <div>
             <h1>Students</h1>
-            <p>
-              Manage and view all registered students.
-            </p>
+            <p>Manage and view all registered students.</p>
           </div>
 
-          <button
-            className="add-btn"
-            onClick={openAddForm}
-          >
+          <button className="add-btn" onClick={openAddForm}>
             <Plus size={18} />
             Add Student
           </button>
-
         </div>
 
+        {/* API ERROR */}
+        {apiError && (
+          <div className="no-results" role="alert">
+            {apiError}
+            <button onClick={loadStudents} style={{ marginLeft: "12px" }}>
+              Retry
+            </button>
+          </div>
+        )}
 
         {/* ADD / EDIT FORM */}
-
         {showForm && (
-
           <div className="add-student-form">
-
-            <h2>
-              {editingStudent
-                ? "Edit Student"
-                : "Add New Student"}
-            </h2>
+            <h2>{editingStudent ? "Edit Student" : "Add New Student"}</h2>
 
             <input
               type="text"
               placeholder="Student ID"
               value={newStudent.id}
+              disabled={Boolean(editingStudent)}
               onChange={(e) =>
-                setNewStudent({
-                  ...newStudent,
-                  id: e.target.value
-                })
+                setNewStudent({ ...newStudent, id: e.target.value })
               }
             />
 
@@ -321,10 +326,7 @@ useEffect(() => {
               placeholder="Student Name"
               value={newStudent.name}
               onChange={(e) =>
-                setNewStudent({
-                  ...newStudent,
-                  name: e.target.value
-                })
+                setNewStudent({ ...newStudent, name: e.target.value })
               }
             />
 
@@ -333,20 +335,14 @@ useEffect(() => {
               placeholder="Email"
               value={newStudent.email}
               onChange={(e) =>
-                setNewStudent({
-                  ...newStudent,
-                  email: e.target.value
-                })
+                setNewStudent({ ...newStudent, email: e.target.value })
               }
             />
 
             <select
               value={newStudent.department}
               onChange={(e) =>
-                setNewStudent({
-                  ...newStudent,
-                  department: e.target.value
-                })
+                setNewStudent({ ...newStudent, department: e.target.value })
               }
             >
               <option>Computer Science</option>
@@ -358,10 +354,7 @@ useEffect(() => {
             <select
               value={newStudent.semester}
               onChange={(e) =>
-                setNewStudent({
-                  ...newStudent,
-                  semester: e.target.value
-                })
+                setNewStudent({ ...newStudent, semester: e.target.value })
               }
             >
               <option>1st</option>
@@ -373,10 +366,7 @@ useEffect(() => {
             <select
               value={newStudent.status}
               onChange={(e) =>
-                setNewStudent({
-                  ...newStudent,
-                  status: e.target.value
-                })
+                setNewStudent({ ...newStudent, status: e.target.value })
               }
             >
               <option>Active</option>
@@ -384,86 +374,63 @@ useEffect(() => {
             </select>
 
             <div className="form-buttons">
-
-              <button onClick={closeForm}>
-                Cancel
-              </button>
-
+              <button onClick={closeForm}>Cancel</button>
               <button
                 className="add-btn"
                 onClick={
-                  editingStudent
-                    ? handleUpdateStudent
-                    : handleAddStudent
+                  editingStudent ? handleUpdateStudent : handleAddStudent
                 }
               >
-                {editingStudent
-                  ? "Save Changes"
-                  : "Add Student"}
+                {editingStudent ? "Save Changes" : "Add Student"}
               </button>
-
             </div>
-
           </div>
         )}
 
-
         {/* VIEW STUDENT POPUP */}
-
         {viewStudent && (
-
           <div
             style={{
               position: "fixed",
-              top: 0,
-              left: 0,
-              right: 0,
-              bottom: 0,
+              inset: 0,
               background: "rgba(0, 0, 0, 0.55)",
               display: "flex",
               justifyContent: "center",
               alignItems: "center",
-              zIndex: 9999
+              zIndex: 9999,
             }}
           >
-
             <div
               style={{
                 width: "420px",
+                maxWidth: "90%",
                 background: "white",
                 borderRadius: "12px",
                 padding: "25px",
-                boxShadow: "0 10px 30px rgba(0,0,0,0.25)"
+                boxShadow: "0 10px 30px rgba(0,0,0,0.25)",
               }}
             >
-
               <div
                 style={{
                   display: "flex",
                   justifyContent: "space-between",
                   alignItems: "center",
-                  marginBottom: "20px"
+                  marginBottom: "20px",
                 }}
               >
-
-                <h2 style={{ margin: 0 }}>
-                  Student Details
-                </h2>
-
+                <h2 style={{ margin: 0 }}>Student Details</h2>
                 <button
                   onClick={() => setViewStudent(null)}
                   style={{
                     border: "none",
                     background: "transparent",
                     fontSize: "28px",
-                    cursor: "pointer"
+                    cursor: "pointer",
                   }}
                 >
                   ×
                 </button>
-
               </div>
-
 
               <div
                 style={{
@@ -476,64 +443,33 @@ useEffect(() => {
                   justifyContent: "center",
                   fontSize: "28px",
                   fontWeight: "bold",
-                  margin: "0 auto 15px"
+                  margin: "0 auto 15px",
                 }}
               >
                 {viewStudent.name.charAt(0)}
               </div>
 
-
-              <h3
-                style={{
-                  textAlign: "center",
-                  marginBottom: "5px"
-                }}
-              >
+              <h3 style={{ textAlign: "center", marginBottom: "5px" }}>
                 {viewStudent.name}
               </h3>
 
-              <p
-                style={{
-                  textAlign: "center",
-                  marginTop: 0,
-                  color: "#666"
-                }}
-              >
+              <p style={{ textAlign: "center", marginTop: 0, color: "#666" }}>
                 {viewStudent.email}
               </p>
-
 
               <div
                 style={{
                   marginTop: "20px",
                   display: "flex",
                   flexDirection: "column",
-                  gap: "12px"
+                  gap: "12px",
                 }}
               >
-
-                <div>
-                  <strong>Student ID:</strong>{" "}
-                  {viewStudent.id}
-                </div>
-
-                <div>
-                  <strong>Department:</strong>{" "}
-                  {viewStudent.department}
-                </div>
-
-                <div>
-                  <strong>Semester:</strong>{" "}
-                  {viewStudent.semester}
-                </div>
-
-                <div>
-                  <strong>Status:</strong>{" "}
-                  {viewStudent.status}
-                </div>
-
+                <div><strong>Student ID:</strong> {viewStudent.id}</div>
+                <div><strong>Department:</strong> {viewStudent.department}</div>
+                <div><strong>Semester:</strong> {viewStudent.semester}</div>
+                <div><strong>Status:</strong> {viewStudent.status}</div>
               </div>
-
 
               <button
                 onClick={() => setViewStudent(null)}
@@ -545,43 +481,30 @@ useEffect(() => {
                   borderRadius: "6px",
                   cursor: "pointer",
                   background: "#333",
-                  color: "white"
+                  color: "white",
                 }}
               >
                 Close
               </button>
-
             </div>
-
           </div>
-
         )}
 
-
         {/* FILTERS */}
-
         <div className="filters">
-
           <div className="search-box">
-
             <Search size={18} />
-
             <input
               type="text"
               placeholder="Search by name or ID..."
               value={search}
-              onChange={(e) =>
-                setSearch(e.target.value)
-              }
+              onChange={(e) => setSearch(e.target.value)}
             />
-
           </div>
 
           <select
             value={department}
-            onChange={(e) =>
-              setDepartment(e.target.value)
-            }
+            onChange={(e) => setDepartment(e.target.value)}
           >
             <option>All</option>
             <option>Computer Science</option>
@@ -592,9 +515,7 @@ useEffect(() => {
 
           <select
             value={semester}
-            onChange={(e) =>
-              setSemester(e.target.value)
-            }
+            onChange={(e) => setSemester(e.target.value)}
           >
             <option>All</option>
             <option>1st</option>
@@ -602,26 +523,11 @@ useEffect(() => {
             <option>5th</option>
             <option>7th</option>
           </select>
-
         </div>
 
-
-        {/* API STATUS */}
-        {apiError && (
-          <div className="no-results" role="alert">
-            {apiError} Make sure the backend and MongoDB are running.
-            <button onClick={loadStudents} style={{ marginLeft: "12px" }}>
-              Retry
-            </button>
-          </div>
-        )}
-
-        {/* TABLE */}
-
+        {/* STUDENTS TABLE */}
         <div className="table-container">
-
           <table>
-
             <thead>
               <tr>
                 <th>Student ID</th>
@@ -633,146 +539,76 @@ useEffect(() => {
               </tr>
             </thead>
 
-
             <tbody>
-
-              {!loading && filteredStudents.map((student) => (
-
-                <tr key={student.id}>
-
-                  <td>
-                    <strong>
-                      {student.id}
-                    </strong>
-                  </td>
-
-
-                  <td>
-
-                    <div className="student-info">
-
-                      <div className="student-avatar">
-                        {student.name.charAt(0)}
+              {!loading &&
+                filteredStudents.map((student) => (
+                  <tr key={student.id}>
+                    <td><strong>{student.id}</strong></td>
+                    <td>
+                      <div className="student-info">
+                        <div className="student-avatar">
+                          {student.name.charAt(0)}
+                        </div>
+                        <div>
+                          <strong>{student.name}</strong>
+                          <span>{student.email}</span>
+                        </div>
                       </div>
-
-                      <div>
-
-                        <strong>
-                          {student.name}
-                        </strong>
-
-                        <span>
-                          {student.email}
-                        </span>
-
+                    </td>
+                    <td>{student.department}</td>
+                    <td>{student.semester}</td>
+                    <td>
+                      <span
+                        className={
+                          student.status === "Active"
+                            ? "status active-status"
+                            : "status inactive-status"
+                        }
+                      >
+                        {student.status}
+                      </span>
+                    </td>
+                    <td>
+                      <div className="action-buttons">
+                        <button
+                          title="View"
+                          onClick={() => setViewStudent(student)}
+                        >
+                          <Eye size={16} />
+                        </button>
+                        <button
+                          title="Edit"
+                          onClick={() => handleEdit(student)}
+                        >
+                          <Pencil size={16} />
+                        </button>
+                        <button
+                          title="Delete"
+                          onClick={() => handleDelete(student)}
+                        >
+                          <Trash2 size={16} />
+                        </button>
                       </div>
-
-                    </div>
-
-                  </td>
-
-
-                  <td>
-                    {student.department}
-                  </td>
-
-
-                  <td>
-                    {student.semester}
-                  </td>
-
-
-                  <td>
-
-                    <span
-                      className={
-                        student.status === "Active"
-                          ? "status active-status"
-                          : "status inactive-status"
-                      }
-                    >
-                      {student.status}
-                    </span>
-
-                  </td>
-
-
-                  <td>
-
-                    <div className="action-buttons">
-
-                      {/* VIEW */}
-
-                      <button
-                        title="View"
-                        onClick={() =>
-                          handleView(student)
-                        }
-                      >
-                        <Eye size={16} />
-                      </button>
-
-
-                      {/* EDIT */}
-
-                      <button
-                        title="Edit"
-                        onClick={() =>
-                          handleEdit(student)
-                        }
-                      >
-                        <Pencil size={16} />
-                      </button>
-
-
-                      {/* DELETE */}
-
-                      <button
-                        title="Delete"
-                        onClick={() =>
-                          handleDelete(student.id)
-                        }
-                      >
-                        <Trash2 size={16} />
-                      </button>
-
-                    </div>
-
-                  </td>
-
-                </tr>
-
-              ))}
-
+                    </td>
+                  </tr>
+                ))}
             </tbody>
-
           </table>
 
-
-          {loading && (
-            <div className="no-results">Loading students...</div>
-          )}
+          {loading && <div className="no-results">Loading students...</div>}
 
           {!loading && !apiError && filteredStudents.length === 0 && (
             <div className="no-results">No students found.</div>
           )}
-
         </div>
-
 
         {/* FOOTER */}
-
         <div className="table-footer">
-
           <span>
-            Showing {filteredStudents.length} of{" "}
-            {students.length} students
+            Showing {filteredStudents.length} of {students.length} students
           </span>
-
         </div>
-
       </div>
-
     </Layout>
   );
 }

@@ -14,6 +14,12 @@ const teacherSchema = new mongoose.Schema(
       unique: true,
       trim: true,
     },
+    user: {
+  type: mongoose.Schema.Types.ObjectId,
+  ref: "User",
+  unique: true,
+  sparse: true,
+},
     email: {
       type: String,
       required: true,

@@ -1,19 +1,61 @@
+
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
+const API_URL = "http://localhost:5000/api/auth";
+
 function Login() {
   const [role, setRole] = useState("student");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+
   const navigate = useNavigate();
 
-  function handleLogin(e) {
+  async function handleLogin(e) {
     e.preventDefault();
+    setError("");
+    setLoading(true);
 
-    if (role === "admin") {
-      navigate("/admin");
-    } else if (role === "teacher") {
-      navigate("/teacher");
-    } else {
-      navigate("/student");
+    try {
+      const response = await fetch(`${API_URL}/login`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          email,
+          password,
+          role,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Login failed.");
+      }
+
+      // Save the session information for the frontend.
+      sessionStorage.setItem("token", data.token);
+      sessionStorage.setItem("user", JSON.stringify(data.user));
+
+      if (data.user.role === "admin") {
+        navigate("/admin");
+      } else if (data.user.role === "teacher") {
+        navigate("/teacher");
+      } else {
+        navigate("/student");
+      }
+    } catch (err) {
+      setError(
+        err.message === "Failed to fetch"
+          ? "Cannot connect to the server. Check whether the backend is running."
+          : err.message
+      );
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -27,12 +69,16 @@ function Login() {
           <input
             type="email"
             placeholder="Email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
             required
           />
 
           <input
             type="password"
             placeholder="Password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
             required
           />
 
@@ -45,8 +91,14 @@ function Login() {
             <option value="admin">Admin</option>
           </select>
 
-          <button type="submit">
-            Login
+          {error && (
+            <p role="alert" style={{ color: "red" }}>
+              {error}
+            </p>
+          )}
+
+          <button type="submit" disabled={loading}>
+            {loading ? "Logging in..." : "Login"}
           </button>
         </form>
       </div>

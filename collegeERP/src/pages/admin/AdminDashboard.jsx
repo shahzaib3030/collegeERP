@@ -1,124 +1,231 @@
+
 import { useEffect, useState } from "react";
-import Layout from "../../components/Layout";
 import { useNavigate } from "react-router-dom";
-
-
+import Layout from "../../components/Layout";
 import {
   Users,
   GraduationCap,
-  Building2,
   BookOpen,
   TrendingUp,
   UserCheck,
   UserX,
   Clock,
-  Plus,
-  Trash2,
   Bell,
   CalendarDays,
-  BarChart3
+  BarChart3,
 } from "lucide-react";
 
+const API_URL = "http://localhost:5000/api";
+
+function getTodayString() {
+  const now = new Date();
+
+  return [
+    now.getFullYear(),
+    String(now.getMonth() + 1).padStart(2, "0"),
+    String(now.getDate()).padStart(2, "0"),
+  ].join("-");
+}
+
 function AdminDashboard() {
-const navigate = useNavigate();
-const [totalStudents, setTotalStudents] = useState(0);
-const [totalTeachers, setTotalTeachers] = useState(0);
+  const navigate = useNavigate();
+
+  const [totalStudents, setTotalStudents] = useState(0);
+  const [totalTeachers, setTotalTeachers] = useState(0);
+  const [totalCourses, setTotalCourses] = useState(0);
 const [totalDepartments, setTotalDepartments] = useState(0);
-const [totalCourses, setTotalCourses] = useState(0);
-const [attendancePercentage, setAttendancePercentage] = useState(0);
-const [totalPresent, setTotalPresent] = useState(0);
-const [totalAbsent, setTotalAbsent] = useState(0);
+  const [attendancePercentage, setAttendancePercentage] = useState(0);
+  const [totalPresent, setTotalPresent] = useState(0);
+  const [totalAbsent, setTotalAbsent] = useState(0);
 
+  const [performanceStats, setPerformanceStats] = useState({
+    excellent: 0,
+    good: 0,
+    needsImprovement: 0,
+    total: 0,
+  });
 
-useEffect(() => {
-  // Fetch students
-  fetch("http://localhost:5000/api/students")
-    .then((response) => {
-      if (!response.ok) {
-        throw new Error("Failed to fetch students");
-      }
-      return response.json();
-    })
-    .then((students) => {
-      setTotalStudents(
-        Array.isArray(students) ? students.length : 0
-      );
-    })
-    .catch((error) => {
-      console.error("Error fetching students:", error);
-    });
+  const [performanceLoading, setPerformanceLoading] = useState(true);
+  const [performanceError, setPerformanceError] = useState("");
 
-  // Fetch teachers
-  fetch("http://localhost:5000/api/teachers")
-    .then((response) => {
-      if (!response.ok) {
-        throw new Error("Failed to fetch teachers");
-      }
-      return response.json();
-    })
-    .then((teachers) => {
-      setTotalTeachers(
-        Array.isArray(teachers) ? teachers.length : 0
-      );
-    })
-    .catch((error) => {
-      console.error("Error fetching teachers:", error);
-    });
+  const [activities, setActivities] = useState([]);
+  const [activitiesLoading, setActivitiesLoading] = useState(true);
+  const [activitiesError, setActivitiesError] = useState("");
 
-  // Fetch departments
-  fetch("http://localhost:5000/api/departments")
-    .then((response) => {
-      if (!response.ok) {
-        throw new Error("Failed to fetch departments");
-      }
-      return response.json();
-    })
-    .then((departments) => {
-      setTotalDepartments(
-        Array.isArray(departments) ? departments.length : 0
-      );
-    })
-    .catch((error) => {
-      console.error("Error fetching departments:", error);
-    });
-    
-  // Fetch courses
-  fetch("http://localhost:5000/api/courses")
-    .then((response) => {
-      if (!response.ok) {
-        throw new Error("Failed to fetch courses");
-      }
-      return response.json();
-    })
-    .then((courses) => {
-      setTotalCourses(
-        Array.isArray(courses) ? courses.length : 0
-      );
-    })
-    .catch((error) => {
-      console.error("Error fetching courses:", error);
-    });
+  // Load dashboard data.
+  useEffect(() => {
+    const token = sessionStorage.getItem("token");
+    const headers = {
+      Authorization: `Bearer ${token || ""}`,
+    };
 
-  // Fetch attendance
-  
-  
-  // Fetch attendance for a selected date
-  const fetchAttendanceForDate = (selectedDate) => {
-    fetch("http://localhost:5000/api/attendance")
-      .then((response) => {
+    let cancelled = false;
+
+    const fetchCount = async (endpoint, setCount, label) => {
+      try {
+        const response = await fetch(`${API_URL}/${endpoint}`, {
+          headers,
+        });
+
         if (!response.ok) {
-          throw new Error("Failed to fetch attendance");
-        }
-        return response.json();
-      })
-      .then((records) => {
-        if (!Array.isArray(records)) {
-          throw new Error("Invalid attendance data");
+          throw new Error(
+            `Failed to fetch ${label}: ${response.status}`
+          );
         }
 
-        const selectedRecords = records.filter(
-          (record) => record.date === selectedDate
-        );
+        const data = await response.json();
+
+        const items = Array.isArray(data)
+          ? data
+          : Array.isArray(data[endpoint])
+            ? data[endpoint]
+            : [];
+
+        if (!cancelled) {
+          setCount(items.length);
+        }
+      } catch (error) {
+        console.error(`Error fetching ${label}:`, error);
+      }
+    };
+
+    fetchCount("students", setTotalStudents, "students");
+    fetchCount("teachers", setTotalTeachers, "teachers");
+    fetchCount("courses", setTotalCourses, "courses");
+    fetchCount("departments", setTotalDepartments, "departments");
+
+    // Calculate student performance.
+    const fetchPerformanceStats = async () => {
+      try {
+        setPerformanceLoading(true);
+        setPerformanceError("");
+
+        const response = await fetch(`${API_URL}/performance`, {
+          headers,
+        });
+
+        if (!response.ok) {
+          throw new Error(
+            response.status === 401 || response.status === 403
+              ? "Authentication failed. Please log in again."
+              : `Failed to fetch performance: ${response.status}`
+          );
+        }
+
+        const data = await response.json();
+
+        const records = Array.isArray(data)
+          ? data
+          : Array.isArray(data.performance)
+            ? data.performance
+            : [];
+
+        const students = new Map();
+
+        records.forEach((record) => {
+          const marks = Number(record.marks);
+          const totalMarks = Number(record.totalMarks);
+
+          if (
+            !Number.isFinite(marks) ||
+            !Number.isFinite(totalMarks) ||
+            totalMarks <= 0 ||
+            marks < 0 ||
+            marks > totalMarks
+          ) {
+            return;
+          }
+
+          const studentKey = record.studentId
+            ? String(record.studentId).trim()
+            : String(record.studentName || "")
+                .trim()
+                .toLowerCase();
+
+          if (!studentKey) return;
+
+          if (!students.has(studentKey)) {
+            students.set(studentKey, {
+              totalPercentage: 0,
+              assessments: 0,
+            });
+          }
+
+          const student = students.get(studentKey);
+
+          student.totalPercentage +=
+            (marks / totalMarks) * 100;
+
+          student.assessments += 1;
+        });
+
+        let excellent = 0;
+        let good = 0;
+        let needsImprovement = 0;
+
+        students.forEach((student) => {
+          const average =
+            student.totalPercentage / student.assessments;
+
+          if (average >= 80) {
+            excellent += 1;
+          } else if (average >= 60) {
+            good += 1;
+          } else {
+            needsImprovement += 1;
+          }
+        });
+
+        if (!cancelled) {
+          setPerformanceStats({
+            excellent,
+            good,
+            needsImprovement,
+            total: students.size,
+          });
+        }
+      } catch (error) {
+        console.error("Error fetching performance:", error);
+
+        if (!cancelled) {
+          setPerformanceError(error.message);
+        }
+      } finally {
+        if (!cancelled) {
+          setPerformanceLoading(false);
+        }
+      }
+    };
+
+    fetchPerformanceStats();
+
+    // Load attendance for the selected date.
+    const fetchAttendanceForDate = async (selectedDate) => {
+      try {
+        const response = await fetch(`${API_URL}/attendance`, {
+          headers,
+        });
+
+        if (!response.ok) {
+          throw new Error(
+            `Failed to fetch attendance: ${response.status}`
+          );
+        }
+
+        const data = await response.json();
+
+        const records = Array.isArray(data)
+          ? data
+          : Array.isArray(data.attendance)
+            ? data.attendance
+            : [];
+
+        const selectedRecords = records.filter((record) => {
+          return (
+            String(record.date || "").slice(0, 10) === selectedDate &&
+            typeof record.present === "boolean"
+          );
+        });
 
         const present = selectedRecords.filter(
           (record) => record.present === true
@@ -130,674 +237,508 @@ useEffect(() => {
 
         const total = present + absent;
 
-        setTotalPresent(present);
-        setTotalAbsent(absent);
+        console.log("Dashboard date:", selectedDate);
+        console.log("Attendance records received:", records.length);
+        console.log("Records for selected date:", selectedRecords.length);
+        console.log("Present:", present);
+        console.log("Absent:", absent);
 
-        setAttendancePercentage(
-          total > 0 ? Math.round((present / total) * 100) : 0
-        );
-      })
-      .catch((error) => {
+        if (!cancelled) {
+          setTotalPresent(present);
+          setTotalAbsent(absent);
+
+          setAttendancePercentage(
+            total > 0 ? Math.round((present / total) * 100) : 0
+          );
+        }
+      } catch (error) {
         console.error("Error fetching attendance:", error);
-      });
-  };
+      }
+    };
 
-  // Initially display today's attendance
-  const now = new Date();
-  const todayString =
-    `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-const selectedDate =
-  localStorage.getItem("attendanceSelectedDate") || todayString;
+    const getSelectedDate = () => {
+      return (
+        localStorage.getItem("attendanceSelectedDate") ||
+        getTodayString()
+      );
+    };
 
-fetchAttendanceForDate(selectedDate);
-  // Remember the date selected on the Attendance page
- const handleAttendanceDateChanged = (event) => {
-  const selectedDate = event.detail?.date;
+    fetchAttendanceForDate(getSelectedDate());
 
-  if (selectedDate) {
-    localStorage.setItem("attendanceSelectedDate", selectedDate);
-    fetchAttendanceForDate(selectedDate);
-  }
-};
+    const handleAttendanceDateChanged = (event) => {
+      const selectedDate =
+        event.detail?.date || getSelectedDate();
 
-  // Refresh after attendance is saved
- const handleAttendanceUpdated = (event) => {
-  const selectedDate =
-    event.detail?.date ||
-    localStorage.getItem("attendanceSelectedDate") ||
-    todayString;
+      localStorage.setItem(
+        "attendanceSelectedDate",
+        selectedDate
+      );
 
-  localStorage.setItem("attendanceSelectedDate", selectedDate);
-  fetchAttendanceForDate(selectedDate);
-};
+      fetchAttendanceForDate(selectedDate);
+    };
 
-  window.addEventListener(
-    "attendanceDateChanged",
-    handleAttendanceDateChanged
-  );
+    const handleAttendanceUpdated = (event) => {
+      const selectedDate =
+        event.detail?.date || getSelectedDate();
 
-  window.addEventListener(
-    "attendanceUpdated",
-    handleAttendanceUpdated
-  );
+      localStorage.setItem(
+        "attendanceSelectedDate",
+        selectedDate
+      );
 
-  return () => {
-    window.removeEventListener(
+      fetchAttendanceForDate(selectedDate);
+    };
+
+    window.addEventListener(
       "attendanceDateChanged",
       handleAttendanceDateChanged
     );
 
-    window.removeEventListener(
+    window.addEventListener(
       "attendanceUpdated",
       handleAttendanceUpdated
     );
-  };
-}, []);
-  // -----------------------------
-  // Statistics
-  // -----------------------------
-  const statistics = [
-   {
-  title: "Total Students",
-  value: totalStudents.toLocaleString("en-IN"),
-  info: "Registered students",
-  icon: GraduationCap
-},
-{
-  title: "Total Teachers",
-  value: totalTeachers.toLocaleString("en-IN"),
-  info: "Registered teachers",
-  icon: Users
-},
-   {
-  title: "Departments",
-  value: totalDepartments.toLocaleString("en-IN"),
-  info: "Registered departments",
-  icon: Building2
-},
-   {
-  title: "Courses",
-  value: totalCourses.toLocaleString("en-IN"),
-  info: "Registered courses",
-  icon: BookOpen
-},
-  ];
 
+    return () => {
+      cancelled = true;
 
-  // -----------------------------
-  // Departments
-  // -----------------------------
-  const [departments, setDepartments] = useState([
-    {
-      id: 1,
-      name: "Computer Science",
-      students: 420
-    },
-    {
-      id: 2,
-      name: "Information Technology",
-      students: 310
-    },
-    {
-      id: 3,
-      name: "Electronics",
-      students: 280
-    },
-    {
-      id: 4,
-      name: "Mechanical",
-      students: 240
-    }
-  ]);
+      window.removeEventListener(
+        "attendanceDateChanged",
+        handleAttendanceDateChanged
+      );
 
+      window.removeEventListener(
+        "attendanceUpdated",
+        handleAttendanceUpdated
+      );
+    };
+  }, []);
 
-  // Delete department
-  const deleteDepartment = (id) => {
-    const confirmed = window.confirm(
-      "Are you sure you want to remove this department?"
+  // Load recent activities.
+  useEffect(() => {
+    let cancelled = false;
+    let fetching = false;
+
+    const fetchActivities = async () => {
+      if (fetching) return;
+      fetching = true;
+
+      try {
+        const token = sessionStorage.getItem("token");
+
+        if (!token) {
+          throw new Error(
+            "Please log in again to view recent activities."
+          );
+        }
+
+        const response = await fetch(`${API_URL}/activities`, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(
+            data.message || "Failed to load activities."
+          );
+        }
+
+        const records = Array.isArray(data)
+          ? data
+          : Array.isArray(data.activities)
+            ? data.activities
+            : [];
+
+        if (!cancelled) {
+          setActivities(records);
+          setActivitiesError("");
+        }
+      } catch (error) {
+        console.error("Error fetching activities:", error);
+
+        if (!cancelled) {
+          setActivitiesError(
+            error.message || "Failed to load activities."
+          );
+        }
+      } finally {
+        fetching = false;
+
+        if (!cancelled) {
+          setActivitiesLoading(false);
+        }
+      }
+    };
+
+    fetchActivities();
+
+    const handleActivityUpdate = () => {
+      fetchActivities();
+    };
+
+    window.addEventListener(
+      "attendanceUpdated",
+      handleActivityUpdate
     );
 
-    if (confirmed) {
-      setDepartments(
-        departments.filter((department) => department.id !== id)
+    window.addEventListener(
+      "activityUpdated",
+      handleActivityUpdate
+    );
+
+    const intervalId = setInterval(fetchActivities, 30000);
+
+    return () => {
+      cancelled = true;
+
+      window.removeEventListener(
+        "attendanceUpdated",
+        handleActivityUpdate
       );
+
+      window.removeEventListener(
+        "activityUpdated",
+        handleActivityUpdate
+      );
+
+      clearInterval(intervalId);
+    };
+  }, []);
+
+  const getActivityTime = (createdAt) => {
+    if (!createdAt) return "Time unavailable";
+
+    const timestamp = new Date(createdAt).getTime();
+
+    if (Number.isNaN(timestamp)) return "Time unavailable";
+
+    const elapsedSeconds = Math.max(
+      0,
+      Math.floor((Date.now() - timestamp) / 1000)
+    );
+
+    if (elapsedSeconds < 60) return "Just now";
+
+    const minutes = Math.floor(elapsedSeconds / 60);
+
+    if (minutes < 60) return `${minutes} min ago`;
+
+    const hours = Math.floor(minutes / 60);
+
+    if (hours < 24) return `${hours} hr ago`;
+
+    const days = Math.floor(hours / 24);
+
+    if (days < 7) {
+      return `${days} day${days === 1 ? "" : "s"} ago`;
+    }
+
+    return new Date(createdAt).toLocaleDateString("en-IN");
+  };
+
+  const getActivityIcon = (category) => {
+    switch (category) {
+      case "student":
+        return GraduationCap;
+      case "teacher":
+        return Users;
+      case "attendance":
+        return UserCheck;
+      case "course":
+        return BookOpen;
+      case "department":
+        return Users;
+      case "performance":
+        return BarChart3;
+      case "notification":
+        return Bell;
+      default:
+        return Clock;
     }
   };
 
+  const statistics = [
+    {
+      title: "Total Students",
+      value: totalStudents.toLocaleString("en-IN"),
+      info: "Registered students",
+      icon: GraduationCap,
+    },
+    {
+      title: "Total Teachers",
+      value: totalTeachers.toLocaleString("en-IN"),
+      info: "Registered teachers",
+      icon: Users,
+    },
+    {
+      title: "Courses",
+      value: totalCourses.toLocaleString("en-IN"),
+      info: "Registered courses",
+      icon: BookOpen,
+    },
+    {
+  title: "Total Departments",
+  value: totalDepartments.toLocaleString("en-IN"),
+  info: "Registered departments",
+  icon: GraduationCap,
+},
+  ];
+  
 
-  // -----------------------------
-  // Current Date
-  // -----------------------------
-  const today = new Date();
-
-  const currentDate = today.toLocaleDateString("en-IN", {
+  const currentDate = new Date().toLocaleDateString("en-IN", {
     weekday: "long",
     day: "numeric",
     month: "long",
-    year: "numeric"
+    year: "numeric",
   });
 
+  const getPerformancePercentage = (count) => {
+    if (performanceStats.total === 0) return 0;
+
+    return Math.round(
+      (count / performanceStats.total) * 100
+    );
+  };
 
   return (
     <Layout role="admin">
-
       <div className="dashboard">
-
-        {/* ================= HEADER ================= */}
-
         <div className="dashboard-header">
-
           <div>
             <h1>Admin Dashboard</h1>
-
-            <p>
-              Here's an overview of your college today.
-            </p>
+            <p>Here's an overview of your college today.</p>
           </div>
 
           <div className="date-box">
             <CalendarDays size={18} />
             {currentDate}
           </div>
-
         </div>
 
-
-        {/* ================= STATISTICS ================= */}
-
         <div className="stats">
-
           {statistics.map((stat) => {
-
             const Icon = stat.icon;
 
             return (
               <div className="stat-card" key={stat.title}>
-
                 <div className="stat-icon">
                   <Icon size={22} />
                 </div>
 
                 <div>
-
                   <span>{stat.title}</span>
-
                   <h2>{stat.value}</h2>
-
-                  <small>
-                    {stat.info}
-                  </small>
-
+                  <small>{stat.info}</small>
                 </div>
-
               </div>
             );
-
           })}
-
         </div>
 
-
-        {/* ================= MIDDLE SECTION ================= */}
-
         <div className="dashboard-grid">
-
-
-          {/* Attendance */}
-
           <div className="dashboard-panel">
-
             <div className="panel-header">
-
               <div>
-
                 <h3>Today's Attendance</h3>
-
-                <p>
-                  Overall student attendance
-                </p>
-
+                <p>Overall student attendance</p>
               </div>
 
               <TrendingUp size={20} />
-
             </div>
-
 
             <div className="attendance-number">
-
-  <strong>{attendancePercentage}%</strong>
-
-  <span>
-    Average Attendance
-  </span>
-
-</div>
-
-
-         <div className="attendance-bar">
-  <div
-    className="attendance-fill"
-    style={{ width: `${attendancePercentage}%` }}
-  ></div>
-</div>
-
-            <div className="attendance-details">
-
-              <div>
-
-                <UserCheck size={18} />
-
-                <span>
-                  Present
-                </span>
-
-<strong>
-  {totalPresent.toLocaleString("en-IN")}
-</strong>
-
-              </div>
-
-
-              <div>
-
-                <UserX size={18} />
-
-                <span>
-                  Absent
-                </span>
-
-              <strong>
-  {totalAbsent.toLocaleString("en-IN")}
-</strong>
-
-              </div>
-
+              <strong>{attendancePercentage}%</strong>
+              <span>Average Attendance</span>
             </div>
 
-          </div>
+            <div className="attendance-bar">
+              <div
+                className="attendance-fill"
+                style={{
+                  width: `${attendancePercentage}%`,
+                }}
+              />
+            </div>
 
-
-          {/* Recent Activity */}
-
-          <div className="dashboard-panel">
-
-            <div className="panel-header">
+            <div className="attendance-details">
+              <div>
+                <UserCheck size={18} />
+                <span>Present</span>
+                <strong>
+                  {totalPresent.toLocaleString("en-IN")}
+                </strong>
+              </div>
 
               <div>
+                <UserX size={18} />
+                <span>Absent</span>
+                <strong>
+                  {totalAbsent.toLocaleString("en-IN")}
+                </strong>
+              </div>
+            </div>
+          </div>
 
+          <div className="dashboard-panel">
+            <div className="panel-header">
+              <div>
                 <h3>Recent Activity</h3>
-
-                <p>
-                  Latest system activities
-                </p>
-
+                <p>Latest system activities</p>
               </div>
 
               <Bell size={20} />
-
             </div>
-
 
             <div className="activity-list">
+              {activitiesLoading ? (
+                <p>Loading recent activities...</p>
+              ) : activitiesError ? (
+                <p>{activitiesError}</p>
+              ) : activities.length === 0 ? (
+                <p>No recent activities yet.</p>
+              ) : (
+                activities.map((activity) => {
+                  const Icon = getActivityIcon(activity.category);
 
+                  return (
+                    <div
+                      className="activity"
+                      key={activity._id}
+                    >
+                      <div className="activity-icon">
+                        <Icon size={18} />
+                      </div>
 
-              <div className="activity">
+                      <div>
+                        <strong>{activity.action}</strong>
+                        <p>{activity.description}</p>
 
-                <div className="activity-icon">
-                  <GraduationCap size={18} />
-                </div>
+                        {activity.performedBy && (
+                          <small>
+                            By {activity.performedBy}
+                          </small>
+                        )}
+                      </div>
 
-                <div>
-
-                  <strong>
-                    New student registered
-                  </strong>
-
-                  <p>
-                    Rahul Sharma joined CSE
-                  </p>
-
-                </div>
-
-                <span>
-                  10 min ago
-                </span>
-
-              </div>
-
-
-              <div className="activity">
-
-                <div className="activity-icon">
-                  <UserCheck size={18} />
-                </div>
-
-                <div>
-
-                  <strong>
-                    Attendance completed
-                  </strong>
-
-                  <p>
-                    Computer Networks - CSE 5th Sem
-                  </p>
-
-                </div>
-
-                <span>
-                  35 min ago
-                </span>
-
-              </div>
-
-
-              <div className="activity">
-
-                <div className="activity-icon">
-                  <BookOpen size={18} />
-                </div>
-
-                <div>
-
-                  <strong>
-                    New course added
-                  </strong>
-
-                  <p>
-                    Artificial Intelligence
-                  </p>
-
-                </div>
-
-                <span>
-                  1 hr ago
-                </span>
-
-              </div>
-
-
+                      <span>
+                        {getActivityTime(activity.createdAt)}
+                      </span>
+                    </div>
+                  );
+                })
+              )}
             </div>
-
           </div>
-
         </div>
 
-
-        {/* ================= PERFORMANCE ================= */}
-
         <div className="dashboard-grid">
-
-
           <div className="dashboard-panel">
-
             <div className="panel-header">
-
               <div>
-
                 <h3>Student Performance</h3>
-
-                <p>
-                  Overall academic performance
-                </p>
-
+                <p>Overall academic performance</p>
               </div>
 
               <BarChart3 size={20} />
-
             </div>
 
-
-            <div className="attendance-details">
-
-              <div>
-
-                <GraduationCap size={18} />
-
-                <span>
-                  Excellent
-                </span>
-
-                <strong>
-                  32%
-                </strong>
-
-              </div>
-
-
-              <div>
-
-                <TrendingUp size={18} />
-
-                <span>
-                  Good
-                </span>
-
-                <strong>
-                  45%
-                </strong>
-
-              </div>
-
-
-              <div>
-
-                <Clock size={18} />
-
-                <span>
-                  Needs Improvement
-                </span>
-
-                <strong>
-                  23%
-                </strong>
-
-              </div>
-
-            </div>
-
-          </div>
-
-
-          {/* Upcoming */}
-
-          <div className="dashboard-panel">
-
-            <div className="panel-header">
-
-              <div>
-
-                <h3>Upcoming</h3>
-
+            {performanceLoading ? (
+              <p>Loading student performance...</p>
+            ) : performanceError ? (
+              <p>{performanceError}</p>
+            ) : performanceStats.total === 0 ? (
+              <p>
+                No performance records found. Add students' marks
+                in the Performance section to see statistics here.
+              </p>
+            ) : (
+              <>
                 <p>
-                  Important events and notices
+                  Based on {performanceStats.total} student
+                  {performanceStats.total === 1 ? "" : "s"} with
+                  recorded marks.
                 </p>
 
-              </div>
+                <div className="attendance-details">
+                  <div>
+                    <GraduationCap size={18} />
+                    <span>Excellent</span>
+                    <strong>
+                      {getPerformancePercentage(
+                        performanceStats.excellent
+                      )}%
+                    </strong>
+                  </div>
 
-              <Clock size={20} />
+                  <div>
+                    <TrendingUp size={18} />
+                    <span>Good</span>
+                    <strong>
+                      {getPerformancePercentage(
+                        performanceStats.good
+                      )}%
+                    </strong>
+                  </div>
 
-            </div>
-
-
-            <div className="upcoming">
-
-              <div>
-
-                <strong>
-                  Mid Semester Exams
-                </strong>
-
-                <span>
-                  10 September
-                </span>
-
-              </div>
-
-
-              <div>
-
-                <strong>
-                  Assignment Submission
-                </strong>
-
-                <span>
-                  5 September
-                </span>
-
-              </div>
-
-
-              <div>
-
-                <strong>
-                  Faculty Meeting
-                </strong>
-
-                <span>
-                  2 September • 11:00 AM
-                </span>
-
-              </div>
-
-            </div>
-
+                  <div>
+                    <Clock size={18} />
+                    <span>Needs Improvement</span>
+                    <strong>
+                      {getPerformancePercentage(
+                        performanceStats.needsImprovement
+                      )}%
+                    </strong>
+                  </div>
+                </div>
+              </>
+            )}
           </div>
 
+          
         </div>
 
-
-        {/* ================= DEPARTMENT MANAGEMENT ================= */}
-
         <div className="dashboard-panel">
-
           <div className="panel-header">
-
             <div>
-
-              <h3>
-                Department Management
-              </h3>
-
-              <p>
-                Manage college departments
-              </p>
-
+              <h3>Quick Actions</h3>
+              <p>Frequently used administrator tools</p>
             </div>
-
-
-          <button
-  className="add-department-btn"
-  onClick={() => navigate("/admin/departments")}
->
-              <Plus size={17} />
-              Add Department
-            </button>
-
           </div>
-
-
-          <div className="department-cards">
-
-            {departments.map((department) => (
-
-              <div
-                className="department-card"
-                key={department.id}
-              >
-
-                <div>
-
-                  <Building2 size={22} />
-
-                  <h4>
-                    {department.name}
-                  </h4>
-
-                  <p>
-                    {department.students} Students
-                  </p>
-
-                </div>
-
-
-                <div className="department-actions">
-
-                  <button
-                    className="delete-btn"
-                    onClick={() =>
-                      deleteDepartment(department.id)
-                    }
-                    title="Delete Department"
-                  >
-                    <Trash2 size={17} />
-                  </button>
-
-                </div>
-
-              </div>
-
-            ))}
-
-          </div>
-
-        </div>
-
-
-        {/* ================= QUICK ACTIONS ================= */}
-
-        <div className="dashboard-panel">
-
-          <div className="panel-header">
-
-            <div>
-
-              <h3>
-                Quick Actions
-              </h3>
-
-              <p>
-                Frequently used administrator tools
-              </p>
-
-            </div>
-
-          </div>
-
 
           <div className="quick-actions">
+            <button
+              onClick={() => navigate("/admin/students")}
+            >
+              <GraduationCap size={22} />
+              <span>Manage Students</span>
+            </button>
 
+            <button
+              onClick={() => navigate("/admin/teachers")}
+            >
+              <Users size={22} />
+              <span>Manage Teachers</span>
+            </button>
 
-<div className="quick-actions">
+            <button
+              onClick={() => navigate("/admin/courses")}
+            >
+              <BookOpen size={22} />
+              <span>Manage Courses</span>
+            </button>
 
-  <button onClick={() => navigate("/admin/students")}>
-    <GraduationCap size={22} />
-    <span>Manage Students</span>
-  </button>
-
-  <button onClick={() => navigate("/admin/teachers")}>
-    <Users size={22} />
-    <span>Manage Teachers</span>
-  </button>
-
-  <button onClick={() => navigate("/admin/courses")}>
-    <BookOpen size={22} />
-    <span>Manage Courses</span>
-  </button>
-
-  <button onClick={() => navigate("/admin/attendance")}>
-    <BarChart3 size={22} />
-    <span>Attendance Analytics</span>
-  </button>
-
-</div>
+            <button
+              onClick={() => navigate("/admin/attendance")}
+            >
+              <BarChart3 size={22} />
+              <span>Attendance Analytics</span>
+            </button>
           </div>
-
         </div>
-
-
       </div>
-
     </Layout>
   );
 }
