@@ -69,6 +69,8 @@ function Students() {
   const [students, setStudents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [apiError, setApiError] = useState("");
+  const [createdCredentials, setCreatedCredentials] = useState(null);
+  const [credentialsCopied, setCredentialsCopied] = useState(false);
 
   // LOAD STUDENTS
   const loadStudents = useCallback(async () => {
@@ -104,6 +106,24 @@ function Students() {
   useEffect(() => {
     loadStudents();
   }, [loadStudents]);
+
+  // COPY NEW STUDENT LOGIN CREDENTIALS
+  const handleCopyCredentials = async () => {
+    if (!createdCredentials) return;
+
+    const credentialsText =
+      `CollegeERP Student Login\n` +
+      `Email: ${createdCredentials.email}\n` +
+      `Temporary Password: ${createdCredentials.temporaryPassword}`;
+
+    try {
+      await navigator.clipboard.writeText(credentialsText);
+      setCredentialsCopied(true);
+    } catch (error) {
+      console.error("Could not copy student credentials:", error);
+      alert("Could not copy credentials. Please copy them manually.");
+    }
+  };
 
   // RESET AND CLOSE FORM
   const closeForm = () => {
@@ -173,9 +193,17 @@ function Students() {
         throw new Error(result.message || "Failed to add student.");
       }
 
+      const credentials = result.credentials;
+
       await loadStudents();
       closeForm();
-      alert("Student added successfully!");
+
+      if (credentials?.temporaryPassword) {
+        setCreatedCredentials(credentials);
+        setCredentialsCopied(false);
+      } else {
+        alert("Student added successfully!");
+      }
     } catch (error) {
       console.error("Error adding student:", error);
       alert(error.message || "Could not add student.");
@@ -486,6 +514,87 @@ function Students() {
               >
                 Close
               </button>
+            </div>
+          </div>
+        )}
+
+        {/* NEW STUDENT LOGIN CREDENTIALS POPUP */}
+        {createdCredentials && (
+          <div
+            style={{
+              position: "fixed",
+              inset: 0,
+              background: "rgba(0, 0, 0, 0.55)",
+              display: "flex",
+              justifyContent: "center",
+              alignItems: "center",
+              zIndex: 10000,
+              padding: "16px",
+            }}
+          >
+            <div
+              style={{
+                width: "420px",
+                maxWidth: "100%",
+                background: "white",
+                borderRadius: "12px",
+                padding: "25px",
+                boxShadow: "0 10px 30px rgba(0, 0, 0, 0.25)",
+              }}
+            >
+              <h2 style={{ marginTop: 0 }}>Student Account Created!</h2>
+              <p>The student login account was created successfully.</p>
+
+              <div style={{ marginBottom: "16px" }}>
+                <strong>Email:</strong>
+                <p style={{ margin: "6px 0 0", wordBreak: "break-word" }}>
+                  {createdCredentials.email}
+                </p>
+              </div>
+
+              <div style={{ marginBottom: "20px" }}>
+                <strong>Temporary Password:</strong>
+                <p
+                  style={{
+                    margin: "6px 0 0",
+                    wordBreak: "break-word",
+                    fontFamily: "monospace",
+                  }}
+                >
+                  {createdCredentials.temporaryPassword}
+                </p>
+              </div>
+
+              <p style={{ color: "#666", fontSize: "13px" }}>
+                Copy these credentials and share them privately with the student.
+              </p>
+
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "flex-end",
+                  gap: "10px",
+                  flexWrap: "wrap",
+                }}
+              >
+                <button
+                  type="button"
+                  className="add-btn"
+                  onClick={handleCopyCredentials}
+                >
+                  {credentialsCopied ? "Copied!" : "Copy Credentials"}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCreatedCredentials(null);
+                    setCredentialsCopied(false);
+                  }}
+                >
+                  Close
+                </button>
+              </div>
             </div>
           </div>
         )}

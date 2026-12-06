@@ -5,7 +5,40 @@ const Teacher = require("../models/Teacher");
 const Course = require("../models/Course");
 
 const router = express.Router();
+// GET logged-in student's own profile
+router.get("/me", async (req, res) => {
+  try {
+    if (req.user.role !== "student") {
+      return res.status(403).json({
+        message: "Only students can access this profile.",
+      });
+    }
 
+    const student = await Student.findOne({
+      user: req.user.id,
+      status: "Active",
+    });
+
+    if (!student) {
+      return res.status(404).json({
+        message: "Student profile not found or not linked to your account.",
+      });
+    }
+
+    return res.json({ student });
+  } catch (error) {
+    console.error("Student profile error:", error.message);
+
+    return res.status(500).json({
+      message: "Failed to load student profile.",
+    });
+  }
+});
+
+
+const bcrypt = require("bcryptjs");
+const crypto = require("crypto");
+const User = require("../models/User");
 function getSemesterNumber(value) {
   const match = String(value ?? "").match(/\d+/);
   return match ? Number(match[0]) : null;
@@ -67,6 +100,7 @@ router.get("/", async (req, res) => {
 console.log("USER:", req.user);
   try {
     if (req.user.role === "admin") {
+
       const students = await Student.find().sort({ createdAt: -1 });
       return res.json(students);
     }
@@ -92,10 +126,13 @@ console.log("USER:", req.user);
         ),
       ];
 
-      const students = await Student.find({
+     const students = await Student.find({
   semester: { $in: validSemesters },
+  $or: [
+    { status: "Active" },
+    { status: { $exists: false } },
+  ],
 }).sort({ createdAt: -1 });
-
 const visibleStudents = students.filter((student) =>
   teacherCanManageStudent(teacher, courses, student)
 );
@@ -165,8 +202,11 @@ catch (error) {
 }
 });
 
+
 // ADD a student
 router.post("/", async (req, res) => {
+  let createdUser = null;
+
   try {
     const { name, studentId, email, department, semester } = req.body;
 
@@ -188,24 +228,23 @@ router.post("/", async (req, res) => {
 
     const semesterNumber = getSemesterNumber(semester);
 
-    if (
-      !semesterNumber ||
-      semesterNumber < 1 ||
-      semesterNumber > 12
-    ) {
+    if (!semesterNumber || semesterNumber < 1 || semesterNumber > 12) {
       return res.status(400).json({
         message: "Enter a valid semester.",
       });
     }
 
-    if (
-      email !== undefined &&
-      email !== null &&
-      String(email).trim() &&
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email).trim())
-    ) {
+    const normalizedEmail = String(email || "").trim().toLowerCase();
+
+    if (normalizedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
       return res.status(400).json({
         message: "Enter a valid email address.",
+      });
+    }
+
+    if (req.user.role === "admin" && !normalizedEmail) {
+      return res.status(400).json({
+        message: "Email is required to create a student login account.",
       });
     }
 
@@ -217,57 +256,57 @@ router.post("/", async (req, res) => {
       status: "Active",
     };
 
-    if (email && String(email).trim()) {
-      newStudent.email = String(email).trim().toLowerCase();
+    if (normalizedEmail) {
+      newStudent.email = normalizedEmail;
     }
 
+    // Teachers can only add students to their assigned courses.
     if (req.user.role === "teacher") {
       const { teacher, courses } = await getTeacherCourses(req.user.id);
-console.log("Logged in ID:", req.user.id);
-console.log("Logged in role:", req.user.role);
+
       if (!teacher) {
         return res.status(403).json({
           message: "Your teacher account is not linked to a teacher record.",
         });
       }
 
-      console.log("Teacher department:", teacher.department);
-console.log("Teacher name:", teacher.name);
-console.log("Assigned courses:", courses.map((course) => ({
-  name: course.name,
-  teacher: course.teacher,
-  department: course.department,
-  semester: course.semester,
-  status: course.status,
-})));
-console.log("New student:", {
-  department: newStudent.department,
-  semester: newStudent.semester,
-});
-
-function teacherCanManageStudent(teacher, courses, student) {
-  if (!teacher || !courses.length) return false;
-
-  return courses.some((course) => {
-    const teacherDepartment = normalizeDepartment(teacher.department);
-    const courseDepartment = normalizeDepartment(course.department);
-    const studentDepartment = normalizeDepartment(student.department);
-
-    const teacherSemester = getSemesterNumber(course.semester);
-    const studentSemester = getSemesterNumber(student.semester);
-
-    return (
-      teacherDepartment === courseDepartment &&
-      studentDepartment === courseDepartment &&
-      studentSemester === teacherSemester &&
-      course.status === "Active"
-    );
-  });
-}
+      if (!teacherCanManageStudent(teacher, courses, newStudent)) {
+        return res.status(403).json({
+          message: "You cannot add students to this department or semester.",
+        });
+      }
     } else if (req.user.role !== "admin") {
       return res.status(403).json({
         message: "You are not authorized to add students.",
       });
+    }
+
+    // Automatically create a login account when Admin adds a student.
+    let temporaryPassword = null;
+
+    if (req.user.role === "admin") {
+      const existingUser = await User.findOne({
+        email: normalizedEmail,
+      });
+
+      if (existingUser) {
+        return res.status(409).json({
+          message: "An account with this email already exists.",
+        });
+      }
+
+      temporaryPassword = crypto.randomBytes(12).toString("hex");
+
+      const hashedPassword = await bcrypt.hash(temporaryPassword, 12);
+
+      createdUser = await User.create({
+        name: newStudent.name,
+        email: normalizedEmail,
+        password: hashedPassword,
+        role: "student",
+      });
+
+      newStudent.user = createdUser._id;
     }
 
     const student = await Student.create(newStudent);
@@ -275,11 +314,26 @@ function teacherCanManageStudent(teacher, courses, student) {
     return res.status(201).json({
       message: "Student added successfully.",
       student,
+      ...(temporaryPassword
+        ? {
+            credentials: {
+              email: normalizedEmail,
+              temporaryPassword,
+            },
+          }
+        : {}),
     });
   } catch (error) {
+    // Remove the newly created login if student creation fails.
+    if (createdUser) {
+      await User.deleteOne({ _id: createdUser._id }).catch(() => {});
+    }
+
     if (error.code === 11000) {
       return res.status(409).json({
-        message: "This student ID already exists.",
+        message: error.keyPattern?.email
+          ? "An account with this email already exists."
+          : "This student ID already exists.",
       });
     }
 
@@ -296,6 +350,7 @@ function teacherCanManageStudent(teacher, courses, student) {
     });
   }
 });
+
 // UPDATE a student — Admin or authorized Teacher
 router.put("/:id", async (req, res) => {
   try {
@@ -419,35 +474,35 @@ router.delete("/:id", async (req, res) => {
   }
 });
 
-// DELETE a student by student ID — Admin only
-router.delete("/:id", async (req, res) => {
-  try {
-    if (req.user.role !== "admin") {
-      return res.status(403).json({
-        message: "Only administrators can delete student records.",
-      });
-    }
+// // DELETE a student by student ID — Admin only
+// router.delete("/:id", async (req, res) => {
+//   try {
+//     if (req.user.role !== "admin") {
+//       return res.status(403).json({
+//         message: "Only administrators can delete student records.",
+//       });
+//     }
 
-    const student = await Student.findOneAndDelete({
-      studentId: req.params.id,
-    });
+//     const student = await Student.findOneAndDelete({
+//       studentId: req.params.id,
+//     });
 
-    if (!student) {
-      return res.status(404).json({
-        message: "Student not found.",
-      });
-    }
+//     if (!student) {
+//       return res.status(404).json({
+//         message: "Student not found.",
+//       });
+//     }
 
-    return res.json({
-      message: "Student deleted successfully.",
-    });
-  } catch (error) {
-    console.error("Delete student error:", error.message);
+//     return res.json({
+//       message: "Student deleted successfully.",
+//     });
+//   } catch (error) {
+//     console.error("Delete student error:", error.message);
 
-    return res.status(500).json({
-      message: "Failed to delete student.",
-    });
-  }
-});
+//     return res.status(500).json({
+//       message: "Failed to delete student.",
+//     });
+//   }
+// });
 
 module.exports = router;

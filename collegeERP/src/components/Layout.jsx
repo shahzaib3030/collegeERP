@@ -36,13 +36,12 @@ function Layout({ children, role }) {
       { name: "Notifications", path: "/teacher/notifications", icon: Bell }
     ],
 
-    student: [
-      { name: "Dashboard", path: "/student", icon: LayoutDashboard },
-      { name: "Attendance", path: "/student/attendance", icon: ClipboardCheck },
-      { name: "Performance", path: "/student/performance", icon: BarChart3 },
-      { name: "Courses", path: "/student/courses", icon: BookOpen },
-      { name: "Notifications", path: "/student/notifications", icon: Bell }
-    ]
+   student: [
+  { name: "Dashboard", path: "/student", icon: LayoutDashboard },
+  { name: "Attendance", path: "/student/attendance", icon: ClipboardCheck },
+  { name: "Performance", path: "/student/performance", icon: BarChart3 },
+  { name: "Notifications", path: "/student/notifications", icon: Bell }
+]
   };
 
   const items = menuItems[role];

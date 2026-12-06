@@ -3,23 +3,35 @@ const express = require("express");
 const router = express.Router();
 const Notification = require("../models/Notification");
 
-// GET all notifications
+// GET NOTIFICATIONS
 router.get("/", async (req, res) => {
   try {
-    const notifications = await Notification.find().sort({
+    const filter = {};
+
+    if (req.user.role === "student") {
+      filter.target = { $in: ["All", "Students"] };
+    }
+
+    const notifications = await Notification.find(filter).sort({
       createdAt: -1,
     });
 
-    res.status(200).json(notifications);
+    return res.status(200).json(notifications);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    return res.status(500).json({ message: error.message });
   }
 });
 
-// CREATE a notification
+// CREATE / PUBLISH NOTIFICATION
 router.post("/", async (req, res) => {
   try {
-    const { title, message, target, type, createdBy } = req.body;
+    if (req.user.role !== "admin") {
+      return res.status(403).json({
+        message: "Only admin can publish notifications",
+      });
+    }
+
+    const { title, message, target, type } = req.body;
 
     if (!title?.trim() || !message?.trim()) {
       return res.status(400).json({
@@ -28,24 +40,39 @@ router.post("/", async (req, res) => {
     }
 
     const notification = await Notification.create({
-      title: title.trim(),
-      message: message.trim(),
-      target,
-      type,
-      createdBy,
+      title,
+      message,
+      target: target || "All",
+      type: type || "General",
+      createdBy: "Admin",
     });
 
-    res.status(201).json(notification);
+    return res.status(201).json({
+      message: "Notification published successfully",
+      notification,
+    });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    return res.status(400).json({ message: error.message });
   }
 });
 
-// MARK A NOTIFICATION AS READ
+// MARK NOTIFICATION AS READ
 router.patch("/:id/read", async (req, res) => {
   try {
-    const notification = await Notification.findByIdAndUpdate(
-      req.params.id,
+    if (!["admin", "student"].includes(req.user.role)) {
+      return res.status(403).json({
+        message: "You are not allowed to mark notifications as read",
+      });
+    }
+
+    const filter = { _id: req.params.id };
+
+    if (req.user.role === "student") {
+      filter.target = { $in: ["All", "Students"] };
+    }
+
+    const notification = await Notification.findOneAndUpdate(
+      filter,
       { read: true },
       { new: true, runValidators: true }
     );
@@ -56,15 +83,21 @@ router.patch("/:id/read", async (req, res) => {
       });
     }
 
-    res.status(200).json(notification);
+    return res.status(200).json(notification);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    return res.status(500).json({ message: error.message });
   }
 });
 
-// DELETE a notification
+// DELETE NOTIFICATION
 router.delete("/:id", async (req, res) => {
   try {
+    if (req.user.role !== "admin") {
+      return res.status(403).json({
+        message: "Only admin can delete notifications",
+      });
+    }
+
     const notification = await Notification.findByIdAndDelete(
       req.params.id
     );
@@ -75,11 +108,11 @@ router.delete("/:id", async (req, res) => {
       });
     }
 
-    res.status(200).json({
+    return res.status(200).json({
       message: "Notification deleted successfully",
     });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    return res.status(500).json({ message: error.message });
   }
 });
 

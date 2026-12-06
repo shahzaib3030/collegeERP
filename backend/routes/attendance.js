@@ -9,16 +9,41 @@ const Teacher = require("../models/Teacher");
 const Course = require("../models/Course");
 const User = require("../models/User");
 
+function normalizeDepartment(value) {
+  const department = String(value ?? "").trim().toLowerCase();
+
+  const aliases = {
+    cse: "computer science",
+    "computer science engineering": "computer science",
+    it: "information technology",
+    ece: "electronics",
+    "electronics and communication": "electronics",
+    me: "mechanical",
+  };
+
+  return aliases[department] || department;
+}
+
+function getSemesterNumber(value) {
+  const match = String(value ?? "").match(/\d+/);
+  return match ? Number(match[0]) : null;
+}
+
 // Find a course assigned to the logged-in teacher.
 async function getAssignedCourse(userId, courseName) {
-  const teacher = await Teacher.findOne({ user: userId });
+ const teacher = await Teacher.findOne({
+  user: userId,
+  status: "Active",
+});
 
   if (!teacher) {
-    return { error: "Your login account is not linked to a teacher record." };
+    return {
+      error: "Your login account is not linked to a teacher record.",
+    };
   }
 
   const courses = await Course.find({
-    status: { $ne: "Inactive" }
+    status: { $ne: "Inactive" },
   });
 
   const normalize = (value) =>
@@ -34,72 +59,129 @@ async function getAssignedCourse(userId, courseName) {
   );
 
   if (!course) {
-    return { error: "This course is not assigned to your account." };
+    return {
+      error: "This course is not assigned to your account.",
+    };
   }
 
   return { teacher, course };
 }
 
-// Get active students.
+// GET active students for Admin and Teacher attendance.
 router.get("/students", async (req, res) => {
   try {
-    const { department, semester } = req.query;
-
-    const query = {
-      $and: [
-        {
-          $or: [
-            { status: "Active" },
-            { status: { $exists: false } }
-          ]
-        }
-      ]
-    };
-
-    if (department) {
-      query.$and.push({
-        department: {
-          $regex: `^${department}$`,
-          $options: "i"
-        }
+    if (!["admin", "teacher"].includes(req.user.role)) {
+      return res.status(403).json({
+        message: "You are not authorized to view the student list.",
       });
     }
 
-    if (semester) {
-      const semesterNumber = parseInt(semester, 10);
+    const { department, semester } = req.query;
 
-      if (!Number.isNaN(semesterNumber)) {
-        query.$and.push({ semester: semesterNumber });
+    let students = await Student.find({
+      $or: [
+        { status: "Active" },
+        { status: { $exists: false } },
+      ],
+    }).sort({ name: 1 });
+
+    if (department) {
+      students = students.filter(
+        (student) =>
+          normalizeDepartment(student.department) ===
+          normalizeDepartment(department)
+      );
+    }
+
+    if (semester) {
+      const semesterNumber = getSemesterNumber(semester);
+
+      if (semesterNumber !== null) {
+        students = students.filter(
+          (student) =>
+            getSemesterNumber(student.semester) === semesterNumber
+        );
       }
     }
 
-    const students = await Student.find(query).sort({ name: 1 });
+    // Teachers can only view students belonging to their assigned courses.
+    if (req.user.role === "teacher") {
+      const { teacher, courses } = await getAssignedTeacherCourses(
+        req.user.id
+      );
 
-    res.json(
+      if (!teacher) {
+        return res.status(403).json({
+          message: "Your teacher account is not linked to a teacher record.",
+        });
+      }
+
+      students = students.filter((student) =>
+        courses.some(
+          (course) =>
+            normalizeDepartment(course.department) ===
+              normalizeDepartment(student.department) &&
+            getSemesterNumber(course.semester) ===
+              getSemesterNumber(student.semester)
+        )
+      );
+    }
+
+    return res.json(
       students.map((student) => ({
         id: student.studentId,
         name: student.name,
         department: student.department,
-        semester: `${student.semester}${getOrdinal(student.semester)}`
+        semester: `${student.semester}${getOrdinal(student.semester)}`,
       }))
     );
   } catch (error) {
     console.error("Error fetching attendance students:", error);
-    res.status(500).json({
-      message: "Failed to fetch students",
-      error: error.message
+
+    return res.status(500).json({
+      message: "Failed to fetch students.",
     });
   }
 });
+
+async function getAssignedTeacherCourses(userId) {
+  const teacher = await Teacher.findOne({
+    user: userId,
+    status: "Active",
+  });
+
+  if (!teacher) {
+    return { teacher: null, courses: [] };
+  }
+
+  const allCourses = await Course.find({
+    status: { $ne: "Inactive" },
+  });
+
+  const normalize = (value) =>
+    String(value || "").trim().toLowerCase();
+
+  const courses = allCourses.filter(
+    (course) =>
+      normalize(course.teacher) === normalize(teacher.name) ||
+      normalize(course.teacher) === normalize(teacher.teacherId)
+  );
+
+  return { teacher, courses };
+}
 
 function getOrdinal(number) {
   if (number % 100 >= 11 && number % 100 <= 13) return "th";
 
   switch (number % 10) {
-    case 1: return "st";
-    case 2: return "nd";
-    case 3: return "rd";
-    default: return "th";
+    case 1:
+      return "st";
+    case 2:
+      return "nd";
+    case 3:
+      return "rd";
+    default:
+      return "th";
   }
 }
 
@@ -109,49 +191,87 @@ router.get("/", async (req, res) => {
     const { date, department, semester, course } = req.query;
     const filter = {};
 
-    if (date) filter.date = date;
-    if (department) filter.department = department;
-    if (semester) filter.semester = semester;
+    if (req.user.role === "student") {
+      const student = await Student.findOne({
+        user: req.user.id,
+        status: "Active",
+      });
 
-    if (req.user.role === "teacher") {
-      if (!course) {
-        return res.status(400).json({
-          message: "Select a course to view its attendance."
+      if (!student) {
+        return res.status(404).json({
+          message: "Student profile not found.",
         });
       }
 
-      const assignment = await getAssignedCourse(req.user.id, course);
+      // A student can only access their own records.
+      filter.studentId = student.studentId;
+
+      if (date) {
+        filter.date = date;
+      }
+    } else if (req.user.role === "teacher") {
+      if (!course) {
+        return res.status(400).json({
+          message: "Select a course to view its attendance.",
+        });
+      }
+
+      const assignment = await getAssignedCourse(
+        req.user.id,
+        course
+      );
 
       if (assignment.error) {
-        return res.status(403).json({ message: assignment.error });
+        return res.status(403).json({
+          message: assignment.error,
+        });
       }
 
       filter.course = assignment.course.name;
-    } else if (course) {
-      filter.course = course;
+
+      if (date) filter.date = date;
+      if (department) filter.department = department;
+      if (semester) filter.semester = semester;
+    } else if (req.user.role === "admin") {
+      if (date) filter.date = date;
+      if (department) filter.department = department;
+      if (semester) filter.semester = semester;
+      if (course) filter.course = course;
+    } else {
+      return res.status(403).json({
+        message: "You are not authorized to view attendance.",
+      });
     }
 
     const records = await Attendance.find(filter).sort({
-      studentName: 1
+      studentName: 1,
     });
 
-    res.status(200).json(records);
+    return res.status(200).json(records);
   } catch (error) {
-    res.status(500).json({
-      message: "Failed to fetch attendance",
-      error: error.message
+    console.error("Fetch attendance error:", error);
+
+    return res.status(500).json({
+      message: "Failed to fetch attendance.",
+      error: error.message,
     });
   }
 });
 
-// Save attendance.
+// Save attendance — Admin and Teacher only.
 router.post("/", async (req, res) => {
   try {
+    if (!["admin", "teacher"].includes(req.user.role)) {
+      return res.status(403).json({
+        message: "Students cannot modify attendance.",
+      });
+    }
+
     const { date, department, semester, course, students } = req.body;
 
     if (!date || !Array.isArray(students) || students.length === 0) {
       return res.status(400).json({
-        message: "Date and attendance records are required."
+        message: "Date and attendance records are required.",
       });
     }
 
@@ -162,24 +282,28 @@ router.post("/", async (req, res) => {
     if (req.user.role === "teacher") {
       if (!courseName) {
         return res.status(400).json({
-          message: "A course is required to save attendance."
+          message: "A course is required to save attendance.",
         });
       }
 
-      const assignment = await getAssignedCourse(req.user.id, courseName);
+      const assignment = await getAssignedCourse(
+        req.user.id,
+        courseName
+      );
 
       if (assignment.error) {
-        return res.status(403).json({ message: assignment.error });
+        return res.status(403).json({
+          message: assignment.error,
+        });
       }
 
-      // Use the course's actual database values.
       courseName = assignment.course.name;
       departmentName = assignment.course.department;
       semesterName = assignment.course.semester;
     }
 
-    // Validate every student before saving any records.
-    const ids = students.map((student) => student.id);
+    const ids = students.map((student) => String(student.id || ""));
+    const uniqueIds = new Set(ids);
 
     if (
       students.some(
@@ -187,38 +311,53 @@ router.post("/", async (req, res) => {
           !student.id ||
           !student.name ||
           typeof student.present !== "boolean"
-      )
+      ) ||
+      uniqueIds.size !== ids.length
     ) {
       return res.status(400).json({
-        message: "Each student needs an ID, name, and attendance status."
+        message: "Each student needs a unique ID, name, and attendance status.",
       });
     }
 
     const existingStudents = await Student.find({
       studentId: { $in: ids },
-      status: { $ne: "Inactive" }
+      status: { $ne: "Inactive" },
     });
 
-    if (existingStudents.length !== new Set(ids).size) {
+const existingIds = new Set(
+  existingStudents.map((student) => String(student.studentId).trim())
+);
+
+const invalidIds = [...new Set(ids)].filter(
+  (id) => !existingIds.has(String(id).trim())
+);
+
+console.log("STUDENT IDs RECEIVED:", ids);
+console.log("INVALID OR INACTIVE STUDENT IDs:", invalidIds);
+
+
+    if (existingStudents.length !== uniqueIds.size) {
       return res.status(400).json({
-        message: "One or more students are invalid or inactive."
+        message: "One or more students are invalid or inactive.",
       });
     }
 
+    // Verify teacher scope before saving.
     if (req.user.role === "teacher") {
-      const assignedStudentIds = await Student.find({
-        department: {
-          $regex: `^${departmentName}$`,
-          $options: "i"
-        },
-        semester: parseInt(semesterName, 10),
-        studentId: { $in: ids },
-        status: { $ne: "Inactive" }
-      }).distinct("studentId");
+      const assignedStudentIds = existingStudents
+        .filter(
+          (student) =>
+            normalizeDepartment(student.department) ===
+              normalizeDepartment(departmentName) &&
+            getSemesterNumber(student.semester) ===
+              getSemesterNumber(semesterName)
+        )
+        .map((student) => String(student.studentId));
 
-      if (assignedStudentIds.length !== new Set(ids).size) {
+      if (new Set(assignedStudentIds).size !== uniqueIds.size) {
         return res.status(403).json({
-          message: "You can only mark students in your assigned course's department and semester."
+          message:
+            "You can only mark students in your assigned course's department and semester.",
         });
       }
     }
@@ -231,19 +370,19 @@ router.post("/", async (req, res) => {
             date,
             department: departmentName,
             semester: semesterName,
-            course: courseName
+            course: courseName,
           },
           {
             $set: {
               studentName: student.name,
-              present: student.present
-            }
+              present: student.present,
+            },
           },
           {
             upsert: true,
             new: true,
             runValidators: true,
-            setDefaultsOnInsert: true
+            setDefaultsOnInsert: true,
           }
         )
       )
@@ -259,7 +398,6 @@ router.post("/", async (req, res) => {
 
     if (req.user.role === "teacher") {
       const user = await User.findById(req.user.id).select("name");
-
       performedBy = user ? user.name : "Teacher";
     }
 
@@ -272,22 +410,25 @@ router.post("/", async (req, res) => {
           `${semesterName ? `, Semester: ${semesterName}` : ""}` +
           `${courseName ? `, Course: ${courseName}` : ""}.`,
         category: "attendance",
-        performedBy
+        performedBy,
       });
     } catch (activityError) {
-      console.error("Failed to create attendance activity:", activityError);
+      console.error(
+        "Failed to create attendance activity:",
+        activityError
+      );
     }
 
-    res.status(200).json({
+    return res.status(200).json({
       message: "Attendance saved successfully.",
-      records
+      records,
     });
   } catch (error) {
     console.error("Failed to save attendance:", error);
 
-    res.status(400).json({
-      message: "Failed to save attendance",
-      error: error.message
+    return res.status(400).json({
+      message: "Failed to save attendance.",
+      error: error.message,
     });
   }
 });
