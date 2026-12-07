@@ -47,8 +47,8 @@ let databaseConnected = false;
 // Connect to local MongoDB
 mongoose
   .connect(
-    process.env.MONGODB_URI ||
-      "mongodb://127.0.0.1:27017/collegeERP"
+   process.env.MONGO_URI ||
+  "mongodb://127.0.0.1:27017/collegeERP"
   )
   .then(() => {
     databaseConnected = true;
