@@ -3,7 +3,7 @@ import { useState, useEffect, useCallback } from "react";
 import Layout from "../../components/Layout";
 import { Search, Plus, Eye, Pencil, Trash2 } from "lucide-react";
 
-const API_URL = "http://localhost:5000/api/students";
+const API_URL = `${import.meta.env.VITE_API_URL}/students`;
 
 const emptyStudent = {
   id: "",

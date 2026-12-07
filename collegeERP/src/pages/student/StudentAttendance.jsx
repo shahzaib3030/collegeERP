@@ -7,7 +7,7 @@ import {
   XCircle,
 } from "lucide-react";
 
-const API_URL = "http://localhost:5000/api/attendance";
+const API_URL = `${import.meta.env.VITE_API_URL}/attendance`;
 
 const getAuthHeaders = () => ({
   Authorization: `Bearer ${sessionStorage.getItem("token") || ""}`,

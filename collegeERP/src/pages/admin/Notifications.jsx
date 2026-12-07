@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import Layout from "../../components/Layout";
 import { Bell, Plus, Trash2 } from "lucide-react";
 
-const API_URL = "http://localhost:5000/api/notifications";
+const API_URL = `${import.meta.env.VITE_API_URL}/notifications`;
 
 const getAuthHeaders = (json = false) => ({
   ...(json ? { "Content-Type": "application/json" } : {}),

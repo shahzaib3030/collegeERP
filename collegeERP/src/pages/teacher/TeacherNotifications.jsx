@@ -13,7 +13,7 @@ function TeacherNotifications() {
   const [error, setError] = useState("");
   const [actionLoading, setActionLoading] = useState("");
 
-  const API_URL = "http://localhost:5000/api/notifications";
+  const API_URL = `${import.meta.env.VITE_API_URL}/notifications`;
 
   const getHeaders = () => ({
     "Content-Type": "application/json",

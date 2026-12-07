@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import Layout from "../../components/Layout";
 import { Bell, CheckCircle } from "lucide-react";
 
-const API_URL = "http://localhost:5000/api";
+const API_URL = `${import.meta.env.VITE_API_URL}`;
 
 function StudentNotifications() {
   const [notifications, setNotifications] = useState([]);

@@ -52,7 +52,7 @@ function Teachers() {
 
   const [apiError, setApiError] = useState("");
 
-  const API_URL = "http://localhost:5000/api/teachers";
+  const API_URL = `${import.meta.env.VITE_API_URL}/teachers`;
 
   const normalizeTeacher = (teacher) => ({
 

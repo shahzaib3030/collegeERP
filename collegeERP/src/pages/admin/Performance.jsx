@@ -2,8 +2,8 @@
 import { useEffect, useState } from "react";
 import Layout from "../../components/Layout";
 
-const STUDENTS_API = "http://localhost:5000/api/students";
-const PERFORMANCE_API = "http://localhost:5000/api/performance";
+const STUDENTS_API = `${import.meta.env.VITE_API_URL}/students`;
+const PERFORMANCE_API = `${import.meta.env.VITE_API_URL}/performance`;
 
 const getAuthHeaders = (json = false) => ({
   ...(json ? { "Content-Type": "application/json" } : {}),

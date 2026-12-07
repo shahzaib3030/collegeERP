@@ -8,7 +8,7 @@ import {
   BarChart3,
 } from "lucide-react";
 
-const API_URL = "http://localhost:5000/api/performance";
+const API_URL = `${import.meta.env.VITE_API_URL}/performance`;
 
 const getAuthHeaders = () => ({
   Authorization: `Bearer ${sessionStorage.getItem("token") || ""}`,

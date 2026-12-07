@@ -8,9 +8,9 @@ import {
   CalendarDays,
 } from "lucide-react";
 
-const API_URL = "http://localhost:5000/api/attendance";
-const STUDENTS_URL = "http://localhost:5000/api/students";
-const COURSES_URL = "http://localhost:5000/api/courses";
+const API_URL = `${import.meta.env.VITE_API_URL}/attendance`;
+const STUDENTS_URL = `${import.meta.env.VITE_API_URL}/students`;
+const COURSES_URL = `${import.meta.env.VITE_API_URL}/courses`;
 
 const departmentCodes = {
   "Computer Science": "CSE",
